@@ -302,3 +302,38 @@ body.editing .edit-block{display:block}
 }
 @keyframes drift-grow{0%,100%{transform:scaleY(.82)}50%{transform:scaleY(1.08)}}
 @media(prefers-reduced-motion:reduce){.snow-drift,.route-marker,.jump-highlight{animation:none}}
+
+/* Warnings stat semantics */
+#checksCount.warns{color:var(--warn)}
+#checksCount.all-clear{color:#2e7d52}
+#checksLabel.warns{color:var(--warn)}
+#checksLabel.all-clear{color:#2e7d52}
+
+/* Floating Plan Checks status (edit mode) */
+.checks-fab{
+  display:none;position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:46;
+  border:1px solid #c8d9e6;background:rgb(251 252 252/.94);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  color:var(--accent-dark);border-radius:999px;padding:7px 14px;
+  font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;
+  box-shadow:0 4px 16px rgb(38 52 61/.16);transition:transform .12s,background .12s;
+}
+body.editing .checks-fab{display:block}
+.checks-fab:active{transform:translateX(-50%) scale(.96)}
+.checks-fab.has-warns{border-color:#d9b878;color:var(--warn)}
+.checks-fab.all-clear{border-color:#a9d3ba;color:#2e7d52}
+@keyframes fab-pop{0%{transform:translateX(-50%) scale(1)}40%{transform:translateX(-50%) scale(1.09)}100%{transform:translateX(-50%) scale(1)}}
+.checks-fab.pop{animation:fab-pop .35s ease-out}
+
+/* Inline item text/area editing */
+.item-edit{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.item-text-input,.item-area-input{
+  font:inherit;font-size:13px;padding:4px 7px;border:1px solid #cad8e2;border-radius:6px;
+  background:#fff;color:var(--text);width:100%;
+}
+.item-area-input{font-size:11.5px;color:#5a7184}
+.share-box{
+  width:100%;margin-top:8px;font:inherit;font-size:11px;padding:7px 8px;
+  border:1px solid #cad8e2;border-radius:6px;background:#f7fafc;color:#48657d;
+}

@@ -27,6 +27,12 @@ All 7 checks run in [`src/checks.js`](./src/checks.js) from one JSON trip model 
 
 Tap any check row to jump straight to the relevant day or tab. Open the **☰** menu to switch between the default **Japan Winter Route** (11 days) and the **Kyoto Weekend Conflict Stress Test** (3 days, all 7 checks firing), or import/export your own trip JSON.
 
+## Bring Your Own Trip (No JSON Required)
+
+- **Paste plain-text plan** — in the ☰ menu, paste a few lines like `2027-03-01` / `09:00 Flight to Tokyo @ Haneda` / `11:30 Museum (closed Tue) @ Ueno`. Packtual parses it entirely in the browser, builds the trip, and runs all 7 checks instantly. Edit mode then lets you fix times, descriptions, and areas inline while a floating status bar (`3 alerts · 4 passed ↑`) updates under your thumb.
+- **Share link, zero backend** — *Copy share link* compresses the whole trip into the URL itself (`#plan=…`, deflate + base64url, no CDN library). Travel companions open the link and see your exact edited version. No account, no server, no database — running cost stays $0.
+- **Crash-proof imports** — partial JSON, stale local storage, or a mangled share link are schema-normalized and trial-rendered before anything is saved, so a bad paste can never white-screen the app.
+
 ## Project Structure
 
 ```text
@@ -36,10 +42,12 @@ packtual/
 ├── src/
 │   ├── data.js                # Built-in sample trip datasets (JSON model)
 │   ├── checks.js              # Pure 7-rule Plan Checks engine (browser + Node)
+│   ├── trip.js                # Schema normalization, text import, share links
 │   └── app.js                 # Local-first state, editor, DRIFT progress, snow canvas
 ├── assets/                    # 14 original WebP illustrations
 ├── test/
-│   └── checks.test.mjs        # Unit tests run during Amplify CI build
+│   ├── checks.test.mjs        # Unit tests run during Amplify CI build
+│   └── interaction-test.cjs   # jsdom interaction simulation (needs jsdom)
 ├── scripts/
 │   └── build-singlefile.mjs   # Optional offline single-file HTML packager
 └── amplify.yml                # AWS Amplify Hosting build & deploy spec

@@ -44,7 +44,7 @@
 
   <div class="stats">
     <div class="stat"><b id="statBudget">&yen;188,900</b><span>SAMPLE ESTIMATED BUDGET</span></div>
-    <div class="stat"><b id="checksCount">0</b><span>PLAN CHECKS</span></div>
+    <div class="stat"><b id="checksCount">0 / 7</b><span id="checksLabel">WARNINGS</span></div>
     <div class="stat"><b id="statChecklist">0/12</b><span>CHECKLIST</span></div>
     <span class="diamond" aria-hidden="true"></span>
   </div>
@@ -100,6 +100,8 @@
   </div>
 </div>
 
+<button class="checks-fab" id="checksFab" type="button" aria-label="Back to Plan Checks"><span id="checksFabText">3 alerts · 4 passed</span><span aria-hidden="true"> ↑</span></button>
+
 <div class="route-progress route-bottom" id="routeBottom">
   <img class="route-marker" id="routeMarkerImg" src="./assets/routeMark.webp" style="left:6%" alt="" aria-hidden="true">
   <div class="route-line" id="routeDots"></div>
@@ -145,6 +147,25 @@
     </div>
 
     <div class="menu-section">
+      <h4>Paste your own plan</h4>
+      <p class="note" style="margin-top:0">One date per day, one timed item per line. Add <b>@ Area</b> and <b>(closed Tue)</b> when you know them — Plan Checks run instantly.</p>
+      <textarea class="json-box" id="pasteBox" spellcheck="false" aria-label="Paste plain-text plan" placeholder="2027-03-01&#10;09:00 Flight to Tokyo @ Haneda&#10;11:30 Museum (closed Tue) @ Ueno&#10;2027-03-02&#10;10:00 Senso-ji @ Asakusa&#10;Budget cap: 80000"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="mini-btn" id="pasteExampleBtn" type="button">Load example</button>
+        <button class="mini-btn" id="pasteApplyBtn" type="button">Check my plan</button>
+      </div>
+      <div class="note" id="pasteStatus" style="margin-top:6px"></div>
+    </div>
+
+    <div class="menu-section">
+      <h4>Share with travel companions</h4>
+      <p class="note" style="margin-top:0">The whole trip travels inside the link itself — no account, no server, no database. Whoever opens it sees this exact version.</p>
+      <button class="openmaps" id="shareBtn" type="button">Copy share link</button>
+      <input class="share-box" id="shareBox" readonly aria-label="Share link" placeholder="Your share link will appear here">
+      <div class="note" id="shareStatus" style="margin-top:6px"></div>
+    </div>
+
+    <div class="menu-section">
       <h4>Import / Export Trip JSON</h4>
       <textarea class="json-box" id="jsonBox" spellcheck="false" aria-label="Trip JSON"></textarea>
       <div style="display:flex;gap:8px;margin-top:8px">
@@ -159,6 +180,7 @@
 
 <script src="./src/data.js"></script>
 <script src="./src/checks.js"></script>
+<script src="./src/trip.js"></script>
 <script src="./src/app.js"></script>
 </body>
 </html>
