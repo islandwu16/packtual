@@ -1,0 +1,705 @@
+/* Packtual — local-first UI, interactive editor, DRIFT route progress & snow canvas */
+(function(){
+  const PRESETS = window.PACKTUAL_PRESETS;
+  const { WEEKDAYS, MONTHS, isValidISO, parseISO, fmtShortDate, fmtDateRange, runPlanChecks } = window.PACKTUAL_CHECKS;
+
+  /* Asset paths (overridden by window.PACKTUAL_ASSETS in single-file bundle) */
+  const ASSETS = window.PACKTUAL_ASSETS || {
+    avatar: './assets/avatar.webp',
+    cover: './assets/cover.webp',
+    corner0: './assets/corner0.webp',
+    corner1: './assets/corner1.webp',
+    corner2: './assets/corner2.webp',
+    corner3: './assets/corner3.webp',
+    footDrift: './assets/footDrift.webp',
+    pose0: './assets/pose0.webp',
+    pose1: './assets/pose1.webp',
+    pose2: './assets/pose2.webp',
+    pose3: './assets/pose3.webp',
+    pose4: './assets/pose4.webp',
+    pose6: './assets/pose6.webp',
+    routeMark: './assets/routeMark.webp'
+  };
+  const CORNER_ORNS = [ASSETS.corner0, ASSETS.corner1, ASSETS.corner2, ASSETS.corner3];
+
+  document.getElementById('avatarImg').src = ASSETS.avatar;
+  document.getElementById('coverImg').src = ASSETS.cover;
+  document.getElementById('footDriftImg').src = ASSETS.footDrift;
+  document.getElementById('routeMarkerImg').src = ASSETS.routeMark;
+
+  const STORAGE_KEY = 'packtual_state_v3';
+  const STATE_VERSION = 3;
+
+  function clone(obj){ return JSON.parse(JSON.stringify(obj)); }
+  function esc(s){
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function loadState(){
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed._v === STATE_VERSION && parsed.meta && Array.isArray(parsed.days)) return parsed;
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch (e) {}
+    return clone(PRESETS.japan);
+  }
+
+  let state = loadState();
+  let editMode = false;
+  let activeTab = 'itinerary';
+  let lastChecks = [];
+
+  function saveState(){
+    state._v = STATE_VERSION;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    updateDirtyBanner();
+  }
+
+  /* Compare structural plan fields only — ticking checklist items shouldn't trigger an "edited copy" warning */
+  function structuralSnapshot(trip){
+    const copy = clone(trip);
+    delete copy._v;
+    if (Array.isArray(copy.checklist)) {
+      copy.checklist = copy.checklist.map(c => ({ text: c.text }));
+    }
+    return JSON.stringify(copy);
+  }
+  function isDirty(){
+    const preset = PRESETS[state.id];
+    if (!preset) return true;
+    return structuralSnapshot(state) !== structuralSnapshot(preset);
+  }
+  function updateDirtyBanner(){
+    const el = document.getElementById('dirtyBanner');
+    if (el) el.style.display = isDirty() ? 'flex' : 'none';
+  }
+
+  /* Frame ornaments (region landmark line-art) */
+  const FX = [18, 72, 38, 84, 26, 60, 46, 78, 32, 66, 52];
+  const FLAKE_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M12 3l-2.4 2.8M12 3l2.4 2.8M12 21l-2.4-2.8M12 21l2.4-2.8"/></svg>';
+
+  function motif(region, fx){
+    const LINE = '#6d8fa3', SOFT = '#fbfcfc', WARM = '#c73e2e', GOLD = '#e3b341';
+    if (region === 'hokkaido') {
+      return '<path d="M0 26 Q14 12 '+(fx-14)+' 20 Q'+fx+' 6 '+(fx+16)+' 19 Q88 11 100 24 L100 30 L0 30 Z" fill="'+SOFT+'" stroke="'+LINE+'" stroke-width="0.7"/>'
+        + [fx-26, fx+24, fx+34].map(x => '<path d="M'+x+' 27 l1.6 7 l1.6 -7 Z" fill="#cfe6f2" stroke="'+LINE+'" stroke-width="0.4"/>').join('')
+        + '<path d="M'+fx+' 12 c-2.4-3 2.4-4.4 0-7.4 M'+(fx+5)+' 13 c-2.4-3 2.4-4.4 0-7.4" fill="none" stroke="'+LINE+'" stroke-width="0.9" stroke-linecap="round"/>'
+        + '<path d="M'+(fx-20)+' 20 l3.4-8 3.4 8 M'+(fx-18.4)+' 16.4 h3.2" fill="none" stroke="#2f7a52" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    if (region === 'osaka') {
+      return '<path d="M0 28 L'+(fx-26)+' 28 L'+(fx-21)+' 20 L'+(fx-15)+' 20 L'+(fx-11)+' 13 L'+(fx-6)+' 13 L'+(fx-3)+' 7 L'+(fx+3)+' 7 L'+(fx+6)+' 13 L'+(fx+11)+' 13 L'+(fx+15)+' 20 L'+(fx+21)+' 20 L'+(fx+26)+' 28 L100 28" fill="'+SOFT+'" stroke="'+LINE+'" stroke-width="0.8" stroke-linejoin="round"/>'
+        + '<path d="M'+(fx-21)+' 20 h42 M'+(fx-11)+' 13 h22" stroke="#2e7d74" stroke-width="1.1"/>'
+        + '<circle cx="'+(fx-3.4)+'" cy="5.4" r="1.5" fill="'+GOLD+'"/><circle cx="'+(fx+3.4)+'" cy="5.4" r="1.5" fill="'+GOLD+'"/>';
+    }
+    if (region === 'kyoto') {
+      let out = '';
+      for (let i = 0; i < 4; i++) {
+        const wd = 9 + i * 5, y = 9 + i * 5.4;
+        out += '<path d="M'+(fx-wd)+' '+(y+3.4)+' Q'+fx+' '+(y-1.6)+' '+(fx+wd)+' '+(y+3.4)+' L'+(fx+wd-2.4)+' '+(y+5)+' L'+(fx-wd+2.4)+' '+(y+5)+' Z" fill="'+(i%2?'#d99a86':'#b5523f')+'" opacity="0.92"/>';
+      }
+      out += '<path d="M'+fx+' 9 V3" stroke="'+LINE+'" stroke-width="0.9" stroke-linecap="round"/><circle cx="'+fx+'" cy="4.6" r="1.4" fill="'+GOLD+'"/>';
+      out += [8, 16, 84, 92].map(x => '<path d="M'+x+' 30 V17 M'+x+' 21 l3.4-2.6 M'+x+' 25 l-3.4-2.6" fill="none" stroke="#3e8a5a" stroke-width="0.9" stroke-linecap="round"/>').join('');
+      return out;
+    }
+    return '<path d="M0 29 L'+(fx-24)+' 29 L'+(fx-6)+' 9 L'+fx+' 15 L'+(fx+6)+' 9 L'+(fx+24)+' 29 L100 29" fill="'+SOFT+'" stroke="'+LINE+'" stroke-width="0.8" stroke-linejoin="round"/>'
+      + '<path d="M'+(fx-6)+' 9 L'+fx+' 15 L'+(fx+6)+' 9 L'+(fx+9.4)+' 14.4 Q'+fx+' 17.4 '+(fx-9.4)+' 14.4 Z" fill="#ffffff" stroke="'+LINE+'" stroke-width="0.4"/>'
+      + '<path d="M'+(fx+32)+' 26 v5" stroke="'+LINE+'" stroke-width="0.7"/><ellipse cx="'+(fx+32)+'" cy="35" rx="2.8" ry="3.8" fill="'+WARM+'" opacity="0.92"/>'
+      + '<path d="M'+(fx+30)+' 32.4 h4 M'+(fx+30)+' 37.6 h4" stroke="#8f2a1e" stroke-width="0.6"/>';
+  }
+
+  function inferFlightRoute(day, item){
+    const txt = ((item && item.text) || '') + ' ' + ((item && item.area) || '');
+    if (/Kansai|Osaka|Sapporo/i.test(txt) && /Kansai|Osaka/i.test(txt)) {
+      return { origin: 'New Chitose Airport', destination: 'Kansai International Airport' };
+    }
+    if (/Narita/i.test(txt)) {
+      return { origin: 'Narita International Airport', destination: 'Home Airport' };
+    }
+    if (/Haneda/i.test(txt) && /Sapporo/i.test(txt)) {
+      return { origin: 'Haneda Airport', destination: 'New Chitose Airport' };
+    }
+    return { origin: (item && item.area) || 'Departure Airport', destination: 'Arrival Airport' };
+  }
+
+  function renderAll(){
+    const cur = state.meta.currency || '¥';
+    const totalBudget = state.budget.items.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+    const doneCount = state.checklist.filter(c => c.done).length;
+
+    // Cover & stats
+    document.getElementById('coverCities').textContent = state.meta.cities.join(' · ');
+    const validDates = state.days.map(d => d.date).filter(isValidISO).sort();
+    const firstD = validDates[0] ? parseISO(validDates[0]) : null;
+    const lastD = validDates[validDates.length - 1] ? parseISO(validDates[validDates.length - 1]) : null;
+    const rangeStr = firstD && lastD
+      ? (firstD.getMonth() === lastD.getMonth()
+          ? MONTHS[firstD.getMonth()] + ' ' + firstD.getDate() + ' – ' + lastD.getDate()
+          : MONTHS[firstD.getMonth()] + ' ' + firstD.getDate() + ' – ' + MONTHS[lastD.getMonth()] + ' ' + lastD.getDate())
+      : '';
+    document.getElementById('coverRoute').textContent =
+      state.meta.title + (rangeStr ? ' · ' + rangeStr : '') + ' · ' + state.days.length + ' days';
+    document.getElementById('topMapLink').href =
+      'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(state.meta.startMapQuery || state.meta.cities[0] || 'Japan');
+
+    document.getElementById('statBudget').textContent = cur + totalBudget.toLocaleString('en-US');
+    document.getElementById('statChecklist').textContent = doneCount + '/' + state.checklist.length;
+
+    // Plan Checks (clickable rows jump to target day/tab)
+    lastChecks = runPlanChecks(state);
+    const warns = lastChecks.filter(r => r.level === 'warn').length;
+    document.getElementById('checksCount').textContent = warns;
+    document.getElementById('checksSub').textContent =
+      warns + ' thing' + (warns === 1 ? '' : 's') + ' to watch, ' + (lastChecks.length - warns) +
+      ' checks passed — tap any check to jump to its section.';
+    document.getElementById('checksList').innerHTML = lastChecks.map((r, idx) =>
+      '<button class="check-row" type="button" data-check-idx="' + idx + '">' +
+      '<span class="check-ico ' + r.level + '">' + (r.level === 'warn' ? '!' : '✓') + '</span>' +
+      '<span class="check-body"><span class="check-tag">' + esc(r.tag) + '</span><br><b>' + esc(r.title) + '</b>' +
+      (r.detail ? '<br>' + esc(r.detail) : '') + '</span>' +
+      '<span class="check-go" aria-hidden="true">&#8250;</span></button>'
+    ).join('');
+
+    // Itinerary panel
+    document.getElementById('panel-itinerary').innerHTML = state.days.map((day, di) => {
+      const poseSrc = ASSETS[day.pose] || ASSETS.pose1;
+      const cornerHtml = typeof day.cornerOrn === 'number' && CORNER_ORNS[day.cornerOrn]
+        ? '<img class="corner-orn" src="' + CORNER_ORNS[day.cornerOrn] + '" alt="" aria-hidden="true">' : '';
+      const itemsHtml = day.items.map((it, ii) => {
+        const closedNote = Array.isArray(it.closedWeekdays) && it.closedWeekdays.length
+          ? '<span class="item-meta">closed ' + it.closedWeekdays.map(w => WEEKDAYS[w]).join('/') + '</span>' : '';
+        return '<li>' +
+          (editMode
+            ? '<input class="time-input" data-act="edit-item-time" data-d="' + di + '" data-i="' + ii + '" value="' + esc(it.time) + '" placeholder="HH:MM" aria-label="Item time (HH:MM)">'
+            : '<span class="time">' + esc(it.time) + '</span>') +
+          '<span class="item-text">' + esc(it.text) + closedNote + '</span>' +
+          '<button class="mini-btn del edit-only" data-act="del-item" data-d="' + di + '" data-i="' + ii + '" type="button" title="Remove">&times;</button>' +
+          '</li>';
+      }).join('');
+      const addForm = '<form class="inline-form edit-block" data-act="add-item" data-d="' + di + '">' +
+        '<input name="time" placeholder="14:30" aria-label="Time">' +
+        '<input name="text" placeholder="Activity or transit..." required aria-label="Description">' +
+        '<input name="area" placeholder="Area (opt)" aria-label="Area">' +
+        '<select name="closed" aria-label="Closed weekday"><option value="">Open all week</option>' +
+        WEEKDAYS.map((w, idx) => '<option value="' + idx + '">Closed ' + w + '</option>').join('') +
+        '</select>' +
+        '<button class="mini-btn" type="submit">+ Add</button>' +
+        '</form>';
+      return '<section class="day" data-day-index="' + di + '">' +
+        '<span class="frame-ornament" aria-hidden="true"><svg viewBox="0 0 100 42" preserveAspectRatio="none">' + motif(day.region || 'tokyo', FX[di % FX.length]) + '</svg></span>' +
+        '<div class="day-head"><div><div class="date">' + esc(fmtShortDate(day.date)) + '</div><h2>' + esc(day.title) + '</h2>' +
+        (editMode ? '<input type="date" class="day-date-input" data-act="edit-day-date" data-d="' + di + '" value="' + esc(day.date) + '" aria-label="Day date">' : '') + '</div>' +
+        '<a class="mapbtn" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(day.mapQuery || day.title) + '" target="_blank" rel="noopener" title="Open in Google Maps">' +
+        '<img class="drift" src="' + poseSrc + '" alt="DRIFT — open map"><span class="hint">MAP &#8599;</span></a></div>' +
+        '<ul>' + itemsHtml + '</ul>' + addForm + cornerHtml + '</section>';
+    }).join('');
+
+    // Transport panel
+    const hasMissingFlight = state.days.some(d => d.items.some(it => it.type === 'flight' || /\bflight\b/i.test(it.text))) &&
+      state.days.some(d => d.items.some(it => it.type === 'flight' || /\bflight\b/i.test(it.text)) && !state.legs.some(l => l.mode === 'flight' && l.dayDate === d.date));
+    document.getElementById('panel-transport').innerHTML =
+      '<p class="note">Tap any leg for a detailed map, step-by-step directions and transfer notes.</p>' +
+      (hasMissingFlight
+        ? '<div class="card edit-block" style="background:#f3f7fa;border-style:dashed"><p style="margin-bottom:8px"><b>Quick test:</b> Add missing flight legs to resolve the Missing Leg warning.</p><button class="mini-btn" data-act="quick-add-flight" type="button">+ Add Missing Flight Legs</button></div>'
+        : '') +
+      state.legs.map((l, li) =>
+        '<div style="display:flex;gap:6px;align-items:stretch">' +
+        '<button class="leg" data-leg="' + li + '" type="button">' +
+        '<span><b>' + esc(l.title) + '</b><span>' + esc(l.sub) + '</span></span>' +
+        '<span class="go">Map &#8599;</span>' +
+        '<span class="frame-mark" aria-hidden="true">' + FLAKE_SVG + '</span></button>' +
+        '<button class="mini-btn del edit-only" style="margin-top:12px;align-self:center;height:32px" data-act="del-leg" data-i="' + li + '" type="button" title="Delete leg">&times;</button>' +
+        '</div>'
+      ).join('') +
+      '<form class="inline-form edit-block" data-act="add-leg" style="margin-top:14px">' +
+        '<select name="mode"><option value="flight">Flight</option><option value="rail">Rail</option><option value="bus">Bus</option><option value="night_bus">Night bus</option></select>' +
+        '<input name="dayDate" type="date" value="' + esc(state.days[0] ? state.days[0].date : '2027-01-23') + '">' +
+        '<input name="origin" placeholder="Origin" required style="flex:1;min-width:120px">' +
+        '<input name="destination" placeholder="Destination" required style="flex:1;min-width:120px">' +
+        '<button class="mini-btn" type="submit">+ Add leg</button>' +
+      '</form>';
+
+    // Bookings panel
+    document.getElementById('panel-bookings').innerHTML = state.bookings.map((b, bi) => {
+      const sub = b.kind === 'lodging'
+        ? esc(b.city || '') + (b.city ? ' · ' : '') + esc(fmtDateRange(b.checkIn, b.checkOut))
+        : esc(fmtShortDate(b.date)) + (b.time ? ' · ' + esc(b.time) : '');
+      const dateEdit = b.kind === 'lodging'
+        ? '<div class="inline-form edit-block" style="margin-top:8px"><label style="font-size:11px">In <input type="date" data-act="edit-booking-in" data-i="' + bi + '" value="' + esc(b.checkIn) + '"></label><label style="font-size:11px">Out <input type="date" data-act="edit-booking-out" data-i="' + bi + '" value="' + esc(b.checkOut) + '"></label></div>'
+        : '<div class="inline-form edit-block" style="margin-top:8px"><label style="font-size:11px">Date <input type="date" data-act="edit-booking-date" data-i="' + bi + '" value="' + esc(b.date) + '"></label></div>';
+      return '<div class="card">' +
+        '<span class="frame-mark" aria-hidden="true">' + FLAKE_SVG + '</span>' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3>' + esc(b.name) + '</h3>' +
+        '<button class="mini-btn del edit-only" data-act="del-booking" data-i="' + bi + '" type="button">&times;</button></div>' +
+        '<p>' + sub + '</p><p>' + esc(b.details || '') + '</p>' + dateEdit + '</div>';
+    }).join('') +
+    '<form class="inline-form edit-block" data-act="add-lodging" style="margin-top:14px">' +
+      '<input name="name" placeholder="Hotel / stay name" required style="flex:1;min-width:150px">' +
+      '<input name="city" placeholder="City" style="width:95px">' +
+      '<input name="checkIn" type="date" value="' + esc(state.days[0] ? state.days[0].date : '2027-01-20') + '" required>' +
+      '<input name="checkOut" type="date" value="' + esc(state.days[1] ? state.days[1].date : '2027-01-21') + '" required>' +
+      '<button class="mini-btn" type="submit">+ Add stay</button>' +
+    '</form>';
+
+    // Budget panel
+    document.getElementById('panel-budget').innerHTML =
+      '<div class="card"><span class="frame-mark" aria-hidden="true">' + FLAKE_SVG + '</span>' +
+      '<h3>Sample estimated budget</h3><p>' + esc(state.budget.note || 'Illustrative figures only.') + '</p>' +
+      state.budget.items.map((it, bi) =>
+        '<div class="brow"><span>' + esc(it.label) + '</span>' +
+        '<span style="display:flex;align-items:center;gap:6px">' +
+        (editMode
+          ? '<input class="budget-input" type="number" min="0" step="100" data-act="edit-budget" data-i="' + bi + '" value="' + (Number(it.amount) || 0) + '">' +
+            '<button class="mini-btn del" data-act="del-budget" data-i="' + bi + '" type="button">&times;</button>'
+          : esc(cur + (Number(it.amount) || 0).toLocaleString('en-US'))) +
+        '</span></div>'
+      ).join('') +
+      '<div class="brow total"><span>Total</span><span>' + esc(cur + totalBudget.toLocaleString('en-US')) + '</span></div>' +
+      '<div class="cap-row edit-block"><span>Optional budget cap (' + esc(cur) + ')</span>' +
+      '<input class="budget-input" type="number" min="0" step="1000" id="budgetCapInput" placeholder="None" value="' + (state.meta.budgetCap || '') + '"></div>' +
+      '<form class="inline-form edit-block" data-act="add-budget">' +
+        '<input name="label" placeholder="Category (e.g. Rail pass)" required style="flex:1;min-width:140px">' +
+        '<input name="amount" type="number" min="0" step="100" placeholder="5000" required style="width:90px">' +
+        '<button class="mini-btn" type="submit">+ Add</button>' +
+      '</form></div>';
+
+    // Checklist panel
+    document.getElementById('panel-checklist').innerHTML =
+      '<div class="card"><span class="frame-mark" aria-hidden="true">' + FLAKE_SVG + '</span>' +
+      '<h3>Shopping &amp; packing checklist</h3><ul class="check">' +
+      state.checklist.map((c, ci) =>
+        '<li class="' + (c.done ? 'done' : '') + '"><label>' +
+        '<input type="checkbox" data-act="toggle-check" data-i="' + ci + '"' + (c.done ? ' checked' : '') + '>' +
+        '<span>' + esc(c.text) + '</span></label>' +
+        '<button class="mini-btn del edit-only" data-act="del-check" data-i="' + ci + '" type="button">&times;</button></li>'
+      ).join('') +
+      '</ul><form class="inline-form edit-block" data-act="add-check">' +
+        '<input name="text" placeholder="Add packing or shopping item..." required style="flex:1">' +
+        '<button class="mini-btn" type="submit">+ Add</button>' +
+      '</form></div>';
+
+    // Bottom route bar
+    const stops = state.meta.routeStops || [];
+    document.getElementById('routeDots').innerHTML = stops.map((s, idx) =>
+      '<button class="route-dot" type="button" style="left:' + s.x + '%" data-stop="' + idx + '" aria-label="Jump to ' + esc(s.label) + '"></button>'
+    ).join('');
+    document.getElementById('routeLabels').innerHTML = stops.map((s, idx) =>
+      '<button type="button" data-stop="' + idx + '">' + esc(s.label) + '</button>'
+    ).join('');
+
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === state.id));
+    updateEditChrome();
+    updateDirtyBanner();
+    syncRouteByScroll();
+    observeDays();
+  }
+
+  function updateEditChrome(){
+    document.body.classList.toggle('editing', editMode);
+    document.getElementById('editBtn').classList.toggle('active', editMode);
+    const pill = document.getElementById('toggleEditPill');
+    pill.classList.toggle('on', editMode);
+    pill.textContent = editMode ? 'Done editing' : 'Edit plan';
+  }
+  function setEditMode(on){ editMode = !!on; renderAll(); }
+
+  /* Clickable Plan Checks -> switch tab, scroll & highlight */
+  document.getElementById('checksList').addEventListener('click', e => {
+    const row = e.target.closest('.check-row[data-check-idx]');
+    if (!row) return;
+    const chk = lastChecks[+row.dataset.checkIdx];
+    if (!chk || !chk.target) return;
+    const { tab, dayIndex } = chk.target;
+    if (tab === 'itinerary' && typeof dayIndex === 'number') {
+      switchTab('itinerary', false);
+      const dayEl = document.querySelector('#panel-itinerary .day[data-day-index="' + dayIndex + '"]');
+      if (dayEl) {
+        dayEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        dayEl.classList.remove('jump-highlight');
+        void dayEl.offsetWidth;
+        dayEl.classList.add('jump-highlight');
+      }
+    } else if (tab) {
+      switchTab(tab, true);
+      const panel = document.getElementById('panel-' + tab);
+      const firstCard = panel && panel.querySelector('.card, .leg');
+      if (firstCard) {
+        firstCard.classList.remove('jump-highlight');
+        void firstCard.offsetWidth;
+        firstCard.classList.add('jump-highlight');
+      }
+    }
+  });
+
+  /* Bottom DRIFT route progress: tracks scroll + clickable city stops */
+  function setRouteProgress(xPct, activeStopIdx){
+    const marker = document.getElementById('routeMarkerImg');
+    if (marker) marker.style.left = xPct + '%';
+    document.querySelectorAll('#routeDots .route-dot').forEach((d, i) => d.classList.toggle('active', i === activeStopIdx));
+    document.querySelectorAll('#routeLabels button').forEach((b, i) => b.classList.toggle('active', i === activeStopIdx));
+  }
+
+  function syncRouteByScroll(){
+    const stops = state.meta.routeStops || [];
+    if (!stops.length || activeTab !== 'itinerary') return;
+    const dayEls = document.querySelectorAll('#panel-itinerary .day');
+    if (!dayEls.length) return;
+    const anchorY = window.scrollY + 180;
+    let currentDay = 0;
+    dayEls.forEach((el, idx) => { if (el.offsetTop <= anchorY) currentDay = idx; });
+    let curIdx = 0;
+    for (let i = 0; i < stops.length; i++) {
+      if (currentDay >= stops[i].dayIndex) curIdx = i;
+    }
+    const cur = stops[curIdx];
+    const next = stops[curIdx + 1];
+    let x = cur.x;
+    if (next && next.dayIndex > cur.dayIndex) {
+      const frac = Math.min(1, Math.max(0, (currentDay - cur.dayIndex) / (next.dayIndex - cur.dayIndex)));
+      x = cur.x + (next.x - cur.x) * frac;
+    } else if (curIdx === stops.length - 1 && state.days.length - 1 > cur.dayIndex) {
+      const frac = Math.min(1, Math.max(0, (currentDay - cur.dayIndex) / (state.days.length - 1 - cur.dayIndex)));
+      x = cur.x + (94 - cur.x) * frac;
+    }
+    setRouteProgress(x, curIdx);
+  }
+
+  let dayObserver = null;
+  function observeDays(){
+    if (!('IntersectionObserver' in window)) return;
+    if (dayObserver) dayObserver.disconnect();
+    dayObserver = new IntersectionObserver(entries => {
+      entries.forEach(en => { if (en.isIntersecting) syncRouteByScroll(); });
+    }, { rootMargin: '-160px 0px -55% 0px', threshold: 0 });
+    document.querySelectorAll('#panel-itinerary .day').forEach(el => dayObserver.observe(el));
+  }
+  let scrollTick = false;
+  window.addEventListener('scroll', () => {
+    if (scrollTick) return;
+    scrollTick = true;
+    requestAnimationFrame(() => { scrollTick = false; syncRouteByScroll(); });
+  }, { passive: true });
+
+  document.getElementById('routeBottom').addEventListener('click', e => {
+    const btn = e.target.closest('[data-stop]');
+    if (!btn) return;
+    const idx = +btn.dataset.stop;
+    const stop = (state.meta.routeStops || [])[idx];
+    if (!stop) return;
+    switchTab('itinerary', false);
+    const targetDay = document.querySelector('#panel-itinerary .day[data-day-index="' + stop.dayIndex + '"]');
+    setRouteProgress(stop.x, idx);
+    if (targetDay) targetDay.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  /* Tabs */
+  function switchTab(name, scrollToTabs){
+    activeTab = name;
+    document.querySelectorAll('.tab').forEach(x => {
+      const on = x.dataset.tab === name;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'panel-' + name));
+    if (scrollToTabs) {
+      window.scrollTo({ top: document.querySelector('.tabs').offsetTop - 8, behavior: 'smooth' });
+    }
+  }
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab, true)));
+
+  /* Modals */
+  const mapModal = document.getElementById('mapModal');
+  const menuModal = document.getElementById('menuModal');
+
+  function openMap(legIdx){
+    const L = state.legs[legIdx];
+    if (!L) return;
+    document.getElementById('mapTitle').textContent = L.title;
+    document.getElementById('mapSub').textContent = L.sub || '';
+    document.getElementById('mapFrame').src =
+      'https://maps.google.com/maps?saddr=' + encodeURIComponent(L.origin) +
+      '&daddr=' + encodeURIComponent(L.destination) + '&output=embed';
+    document.getElementById('mapSteps').innerHTML = (L.steps || []).map((x, i) =>
+      '<li><span class="n">' + (i + 1) + '</span><span>' + esc(x) + '</span></li>'
+    ).join('');
+    document.getElementById('mapOpen').href =
+      'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(L.origin) +
+      '&destination=' + encodeURIComponent(L.destination) + '&travelmode=transit';
+    mapModal.classList.add('on');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeModals(){
+    mapModal.classList.remove('on');
+    menuModal.classList.remove('on');
+    document.body.style.overflow = '';
+    document.getElementById('mapFrame').src = '';
+  }
+  document.getElementById('mapClose').addEventListener('click', closeModals);
+  document.getElementById('menuClose').addEventListener('click', closeModals);
+  mapModal.addEventListener('click', e => { if (e.target === mapModal) closeModals(); });
+  menuModal.addEventListener('click', e => { if (e.target === menuModal) closeModals(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
+
+  /* Top buttons & Menu tools */
+  document.getElementById('editBtn').addEventListener('click', () => setEditMode(!editMode));
+  document.getElementById('toggleEditPill').addEventListener('click', () => setEditMode(!editMode));
+  document.getElementById('doneEditBtn').addEventListener('click', () => setEditMode(false));
+
+  document.getElementById('menuBtn').addEventListener('click', () => {
+    document.getElementById('jsonBox').value = JSON.stringify(state, null, 2);
+    document.getElementById('jsonStatus').textContent = '';
+    menuModal.classList.add('on');
+    document.body.style.overflow = 'hidden';
+  });
+  document.getElementById('menuToggleEdit').addEventListener('click', () => {
+    closeModals();
+    setEditMode(!editMode);
+  });
+  function resetCurrentTrip(){
+    const presetKey = PRESETS[state.id] ? state.id : 'japan';
+    state = clone(PRESETS[presetKey]);
+    if (presetKey === 'japan') {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    } else {
+      saveState();
+    }
+    renderAll();
+  }
+  document.getElementById('resetBtnInline').addEventListener('click', resetCurrentTrip);
+  document.getElementById('dirtyResetBtn').addEventListener('click', resetCurrentTrip);
+  document.getElementById('menuReset').addEventListener('click', () => {
+    resetCurrentTrip();
+    closeModals();
+  });
+  document.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => {
+    const key = btn.dataset.preset;
+    if (!PRESETS[key]) return;
+    state = clone(PRESETS[key]);
+    saveState();
+    renderAll();
+    closeModals();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }));
+  document.getElementById('copyJsonBtn').addEventListener('click', () => {
+    const txt = document.getElementById('jsonBox').value;
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+    document.getElementById('jsonStatus').textContent = 'Copied current trip JSON to clipboard.';
+  });
+  document.getElementById('downloadJsonBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'packtual-' + (state.id || 'trip') + '.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  document.getElementById('importJsonBtn').addEventListener('click', () => {
+    try {
+      const parsed = JSON.parse(document.getElementById('jsonBox').value);
+      if (!parsed || !parsed.meta || !Array.isArray(parsed.days)) throw new Error('Missing meta or days array.');
+      state = parsed;
+      saveState();
+      renderAll();
+      closeModals();
+    } catch (err) {
+      document.getElementById('jsonStatus').textContent = 'Invalid JSON: ' + err.message;
+    }
+  });
+
+  /* Delegated interactions for panels */
+  document.querySelector('.phone').addEventListener('click', e => {
+    const legBtn = e.target.closest('.leg[data-leg]');
+    if (legBtn) { openMap(+legBtn.dataset.leg); return; }
+
+    const actEl = e.target.closest('[data-act]');
+    if (!actEl) return;
+    const act = actEl.dataset.act;
+    if (act === 'del-item') {
+      state.days[+actEl.dataset.d].items.splice(+actEl.dataset.i, 1);
+      saveState(); renderAll();
+    } else if (act === 'del-leg') {
+      state.legs.splice(+actEl.dataset.i, 1);
+      saveState(); renderAll();
+    } else if (act === 'quick-add-flight') {
+      const flightDays = state.days.filter(d => d.items.some(it => it.type === 'flight' || /\bflight\b/i.test(it.text)));
+      flightDays.forEach(d => {
+        if (!state.legs.some(l => l.mode === 'flight' && l.dayDate === d.date)) {
+          const it = d.items.find(x => x.type === 'flight' || /\bflight\b/i.test(x.text));
+          const route = inferFlightRoute(d, it);
+          state.legs.push({
+            dayDate: d.date, mode: 'flight',
+            title: it ? it.text : route.origin + ' → ' + route.destination,
+            sub: fmtShortDate(d.date) + (it && it.time ? ' · ' + it.time : '') + ' · Flight',
+            origin: route.origin, destination: route.destination,
+            steps: ['Arrive at ' + route.origin + ' 90–120 min before departure.', 'Check bags and clear security.']
+          });
+        }
+      });
+      saveState(); renderAll();
+    } else if (act === 'del-booking') {
+      state.bookings.splice(+actEl.dataset.i, 1);
+      saveState(); renderAll();
+    } else if (act === 'del-budget') {
+      state.budget.items.splice(+actEl.dataset.i, 1);
+      saveState(); renderAll();
+    } else if (act === 'del-check') {
+      state.checklist.splice(+actEl.dataset.i, 1);
+      saveState(); renderAll();
+    }
+  });
+
+  document.querySelector('.phone').addEventListener('change', e => {
+    const el = e.target;
+    if (el.id === 'budgetCapInput') {
+      state.meta.budgetCap = el.value ? Math.max(0, Number(el.value)) : null;
+      saveState(); renderAll();
+      return;
+    }
+    const act = el.dataset.act;
+    if (!act) return;
+    if (act === 'toggle-check') {
+      state.checklist[+el.dataset.i].done = el.checked;
+      saveState(); renderAll();
+    } else if (act === 'edit-budget') {
+      state.budget.items[+el.dataset.i].amount = Math.max(0, Number(el.value) || 0);
+      saveState(); renderAll();
+    } else if (act === 'edit-booking-in') {
+      state.bookings[+el.dataset.i].checkIn = el.value;
+      saveState(); renderAll();
+    } else if (act === 'edit-booking-out') {
+      state.bookings[+el.dataset.i].checkOut = el.value;
+      saveState(); renderAll();
+    } else if (act === 'edit-item-time') {
+      state.days[+el.dataset.d].items[+el.dataset.i].time = el.value.trim() || 'Flex';
+      saveState(); renderAll();
+    } else if (act === 'edit-day-date') {
+      if (isValidISO(el.value)) {
+        const day = state.days[+el.dataset.d];
+        const oldDate = day.date;
+        day.date = el.value;
+        // Keep matching activity bookings on that day in sync
+        state.bookings.forEach(b => {
+          if (b.kind === 'activity' && b.date === oldDate) {
+            const prefix = b.name.split(',')[0].trim().toLowerCase();
+            if (day.items.some(it => it.text.toLowerCase().includes(prefix))) b.date = el.value;
+          }
+        });
+        saveState(); renderAll();
+      }
+    } else if (act === 'edit-booking-date') {
+      state.bookings[+el.dataset.i].date = el.value;
+      saveState(); renderAll();
+    }
+  });
+
+  document.querySelector('.phone').addEventListener('submit', e => {
+    const form = e.target.closest('form[data-act]');
+    if (!form) return;
+    e.preventDefault();
+    const fd = new FormData(form);
+    const act = form.dataset.act;
+    if (act === 'add-item') {
+      const di = +form.dataset.d;
+      const closedVal = fd.get('closed');
+      state.days[di].items.push({
+        time: (fd.get('time') || '').trim() || 'Flex',
+        text: (fd.get('text') || '').trim(),
+        area: (fd.get('area') || '').trim() || undefined,
+        closedWeekdays: closedVal !== '' ? [Number(closedVal)] : undefined
+      });
+      saveState(); renderAll();
+    } else if (act === 'add-leg') {
+      const origin = (fd.get('origin') || '').trim();
+      const dest = (fd.get('destination') || '').trim();
+      const mode = fd.get('mode') || 'rail';
+      const dayDate = fd.get('dayDate') || '';
+      state.legs.push({
+        dayDate, mode,
+        title: origin + ' → ' + dest,
+        sub: (dayDate ? fmtShortDate(dayDate) + ' · ' : '') + mode.replace('_', ' '),
+        origin, destination: dest,
+        steps: ['Depart ' + origin + ' toward ' + dest + '.']
+      });
+      saveState(); renderAll();
+    } else if (act === 'add-lodging') {
+      state.bookings.push({
+        kind: 'lodging',
+        name: (fd.get('name') || '').trim(),
+        city: (fd.get('city') || '').trim(),
+        checkIn: fd.get('checkIn'),
+        checkOut: fd.get('checkOut'),
+        details: 'Added in Edit mode'
+      });
+      saveState(); renderAll();
+    } else if (act === 'add-budget') {
+      state.budget.items.push({
+        label: (fd.get('label') || '').trim(),
+        amount: Math.max(0, Number(fd.get('amount')) || 0)
+      });
+      saveState(); renderAll();
+    } else if (act === 'add-check') {
+      state.checklist.push({ text: (fd.get('text') || '').trim(), done: false });
+      saveState(); renderAll();
+    }
+  });
+
+  /* Falling snow canvas + bottom-left snowdrift */
+  (function(){
+    const c = document.createElement('canvas');
+    c.id = 'snowfall'; c.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(c);
+    const drift = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    drift.setAttribute('viewBox', '0 0 200 56');
+    drift.setAttribute('class', 'snow-drift');
+    drift.setAttribute('aria-hidden', 'true');
+    drift.innerHTML = '<path d="M0 56Q30 22 78 30Q118 12 156 34Q186 44 200 56Z" fill="#ffffff" opacity="0.92"/><path d="M0 56Q30 22 78 30Q118 12 156 34" fill="none" stroke="#c9dde8" stroke-width="2"/><circle cx="52" cy="34" r="2.4" fill="#eaf3f8"/><circle cx="104" cy="28" r="3" fill="#eaf3f8"/><circle cx="140" cy="38" r="2" fill="#eaf3f8"/>';
+    document.body.appendChild(drift);
+    const ctx = c.getContext && c.getContext('2d');
+    if (!ctx) return;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let flakes = [], w, h, dpr, raf;
+    function resize(){
+      dpr = Math.min(devicePixelRatio || 1, 2); w = innerWidth; h = innerHeight;
+      c.width = w * dpr; c.height = h * dpr;
+      const n = Math.round(Math.min(150, Math.max(70, w / 7)));
+      flakes = [];
+      for (let i = 0; i < n; i++) {
+        const big = Math.random() < 0.16;
+        flakes.push({
+          x: Math.random() * w, y: Math.random() * h,
+          r: big ? 3.2 + Math.random() * 2.6 : 0.8 + Math.random() * 1.9,
+          vy: big ? 0.35 + Math.random() * 0.4 : 0.55 + Math.random() * 0.95,
+          sway: 14 + Math.random() * 30, phase: Math.random() * 6.28,
+          alpha: big ? 0.5 + Math.random() * 0.3 : 0.55 + Math.random() * 0.45
+        });
+      }
+    }
+    function draw(t){
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      flakes.forEach(f => {
+        const x = f.x + Math.sin(t / 1600 + f.phase) * f.sway * 0.35;
+        ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.29);
+        ctx.fillStyle = 'rgba(140,175,198,' + (f.alpha * 0.75) + ')'; ctx.fill();
+        if (!reduced) {
+          f.y += f.vy; f.x += Math.sin(t / 2200 + f.phase) * 0.18;
+          if (f.y > h + 8) { f.y = -8; f.x = Math.random() * w; }
+          if (f.x > w + 8) f.x = -8;
+          if (f.x < -8) f.x = w + 8;
+        }
+      });
+      if (!reduced && !document.hidden) raf = requestAnimationFrame(draw);
+    }
+    resize(); raf = requestAnimationFrame(draw);
+    addEventListener('resize', () => { resize(); if (reduced) draw(0); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || reduced) return;
+      cancelAnimationFrame(raf); resize(); raf = requestAnimationFrame(draw);
+    });
+  })();
+
+  renderAll();
+})();
