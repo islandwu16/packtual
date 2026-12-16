@@ -4,7 +4,7 @@
 
 Built for **AWS Amplify Your Ideas** (`#daily-life-enhancement`).
 
-Packtual is a local-first trip plan checker. Instead of only listing places on a timeline, it continuously validates your itinerary against 7 real-world failure modes—directly in the browser, with zero account friction and zero backend downtime.
+Packtual is a local-first trip plan checker. Instead of only listing places on a timeline, it validates the itinerary **you enter** against 7 common failure modes—directly in the browser, with zero account friction and zero backend downtime.
 
 ## Live Demo & Submission Links
 
@@ -26,6 +26,10 @@ All 7 checks run in [`src/checks.js`](./src/checks.js) from one JSON trip model 
 7. **Budget settlement & cap** — sums itemized expenses live and checks against an optional budget cap.
 
 Tap any check row to jump straight to the relevant day or tab. Open the **☰** menu to switch between the default **Japan Winter Route** (11 days) and the **Kyoto Weekend Conflict Stress Test** (3 days, all 7 checks firing), or import/export your own trip JSON.
+
+## What It Does — and Doesn't — Check
+
+Checks run only on data inside the plan: the times, areas, stop order, closed weekdays, legs, bookings, and budget figures you (or the sample) entered. Packtual does **not** look up live train/flight timetables, real travel times between places, or venue opening hours — if a museum's closed day isn't recorded in the plan, the Closed days check can't know about it. Think of it as a careful second pair of eyes on your own notes, not a live travel oracle.
 
 ## Bring Your Own Trip (No JSON Required)
 

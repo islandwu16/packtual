@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Packtual — Finally, a trip plan you'll actually follow</title>
-<meta name="description" content="Packtual checks your trip plan, not just lists it: overloaded days, missing transport legs, tight transfers, lodging gaps, backtracking routes, closed-weekday conflicts, and budget settlement — local-first in the browser.">
+<meta name="description" content="Packtual checks the trip plan you enter, not just lists it: overloaded days, missing transport legs, tight transfers, lodging gaps, backtracking routes, closed-weekday conflicts, and budget settlement — local-first in the browser.">
 <meta property="og:title" content="Packtual — Finally, a trip plan you'll actually follow">
 <meta property="og:description" content="A local-first trip plan checker that catches tight transfers, overloaded days, backtracking, closed weekdays, lodging gaps, and budget issues live.">
 <meta property="og:type" content="website">
@@ -56,7 +56,8 @@
         <button class="pill-btn" id="toggleEditPill" type="button">Edit plan</button>
       </div>
     </div>
-    <div class="sub" id="checksSub">Checking this plan&hellip;</div>
+    <div class="sub" id="checksSub" aria-live="polite">Checking this plan&hellip;</div>
+    <div class="checks-scope">Checks use the times, areas and closed days in this plan &mdash; Packtual doesn&rsquo;t look up live timetables or opening hours.</div>
     <div id="checksList"></div>
   </section>
 
@@ -73,19 +74,31 @@
     <button class="mini-btn" id="dirtyResetBtn" type="button" style="font-weight:700">Reset to sample</button>
   </div>
 
-  <div class="tabs" role="tablist">
-    <button class="tab on" data-tab="itinerary" role="tab" aria-selected="true">Itinerary</button>
-    <button class="tab" data-tab="transport" role="tab" aria-selected="false">Transport</button>
-    <button class="tab" data-tab="bookings" role="tab" aria-selected="false">Bookings</button>
-    <button class="tab" data-tab="budget" role="tab" aria-selected="false">Budget</button>
-    <button class="tab" data-tab="checklist" role="tab" aria-selected="false">Checklist</button>
+  <div class="edit-banner" id="undoBanner" style="display:none;border-style:solid;background:#eef5fa;border-color:#9cb8ca">
+    <span id="undoText">Trip replaced.</span>
+    <span style="display:flex;gap:6px;flex:none">
+      <button class="mini-btn" id="undoBtn" type="button" style="font-weight:700">Undo</button>
+      <button class="mini-btn" id="undoDismissBtn" type="button">Dismiss</button>
+    </span>
   </div>
 
-  <div class="panel on" id="panel-itinerary"></div>
-  <div class="panel" id="panel-transport"></div>
-  <div class="panel" id="panel-bookings"></div>
-  <div class="panel" id="panel-budget"></div>
-  <div class="panel" id="panel-checklist"></div>
+  <div class="edit-banner" id="storageBanner" role="alert" style="display:none;border-style:solid;background:#fdf0ee;border-color:#d9a49a">
+    <span><b>Couldn&rsquo;t save on this device</b> (storage full or blocked). Your edits work now but may not survive a refresh &mdash; export JSON from the &#9776; menu to keep a copy.</span>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Trip sections">
+    <button class="tab on" id="tab-itinerary" data-tab="itinerary" role="tab" aria-selected="true" aria-controls="panel-itinerary" tabindex="0">Itinerary</button>
+    <button class="tab" id="tab-transport" data-tab="transport" role="tab" aria-selected="false" aria-controls="panel-transport" tabindex="-1">Transport</button>
+    <button class="tab" id="tab-bookings" data-tab="bookings" role="tab" aria-selected="false" aria-controls="panel-bookings" tabindex="-1">Bookings</button>
+    <button class="tab" id="tab-budget" data-tab="budget" role="tab" aria-selected="false" aria-controls="panel-budget" tabindex="-1">Budget</button>
+    <button class="tab" id="tab-checklist" data-tab="checklist" role="tab" aria-selected="false" aria-controls="panel-checklist" tabindex="-1">Checklist</button>
+  </div>
+
+  <div class="panel on" id="panel-itinerary" role="tabpanel" aria-labelledby="tab-itinerary" tabindex="0"></div>
+  <div class="panel" id="panel-transport" role="tabpanel" aria-labelledby="tab-transport" tabindex="0"></div>
+  <div class="panel" id="panel-bookings" role="tabpanel" aria-labelledby="tab-bookings" tabindex="0"></div>
+  <div class="panel" id="panel-budget" role="tabpanel" aria-labelledby="tab-budget" tabindex="0"></div>
+  <div class="panel" id="panel-checklist" role="tabpanel" aria-labelledby="tab-checklist" tabindex="0"></div>
 
   <div class="foot">
     <div class="foot-ornament" aria-hidden="true">
@@ -100,7 +113,9 @@
   </div>
 </div>
 
-<button class="checks-fab" id="checksFab" type="button" aria-label="Back to Plan Checks"><span id="checksFabText">3 alerts · 4 passed</span><span aria-hidden="true"> ↑</span></button>
+<button class="checks-fab" id="checksFab" type="button" aria-label="Back to Plan Checks" aria-live="polite"><span id="checksFabText">3 alerts · 4 passed</span><span aria-hidden="true"> ↑</span></button>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <div class="route-progress route-bottom" id="routeBottom">
   <img class="route-marker" id="routeMarkerImg" src="./assets/routeMark.webp" style="left:6%" alt="" aria-hidden="true">
@@ -154,7 +169,7 @@
         <button class="mini-btn" id="pasteExampleBtn" type="button">Load example</button>
         <button class="mini-btn" id="pasteApplyBtn" type="button">Check my plan</button>
       </div>
-      <div class="note" id="pasteStatus" style="margin-top:6px"></div>
+      <div class="note" id="pasteStatus" style="margin-top:6px" aria-live="polite"></div>
     </div>
 
     <div class="menu-section">
@@ -162,7 +177,7 @@
       <p class="note" style="margin-top:0">The whole trip travels inside the link itself — no account, no server, no database. Whoever opens it sees this exact version.</p>
       <button class="openmaps" id="shareBtn" type="button">Copy share link</button>
       <input class="share-box" id="shareBox" readonly aria-label="Share link" placeholder="Your share link will appear here">
-      <div class="note" id="shareStatus" style="margin-top:6px"></div>
+      <div class="note" id="shareStatus" style="margin-top:6px" aria-live="polite"></div>
     </div>
 
     <div class="menu-section">
@@ -173,7 +188,7 @@
         <button class="mini-btn" id="downloadJsonBtn" type="button">Download .json</button>
         <button class="mini-btn" id="importJsonBtn" type="button">Apply JSON</button>
       </div>
-      <div class="note" id="jsonStatus" style="margin-top:6px"></div>
+      <div class="note" id="jsonStatus" style="margin-top:6px" aria-live="polite"></div>
     </div>
   </div>
 </div>
