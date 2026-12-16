@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Packtual — Finally, a trip plan you'll actually follow</title>
+<meta name="description" content="Packtual checks your trip plan, not just lists it: overloaded days, missing transport legs, tight transfers, lodging gaps, backtracking routes, closed-weekday conflicts, and budget settlement — local-first in the browser.">
+<meta property="og:title" content="Packtual — Finally, a trip plan you'll actually follow">
+<meta property="og:description" content="A local-first trip plan checker that catches tight transfers, overloaded days, backtracking, closed weekdays, lodging gaps, and budget issues live.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f6f8f9">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23eef4f7'/%3E%3Cg stroke='%231d4e6e' stroke-width='3.5' stroke-linecap='round' fill='none'%3E%3Cpath d='M32 10v44M13 21l38 22M51 21L13 43'/%3E%3Cpath d='M32 10l-6 7M32 10l6 7M32 54l-6-7M32 54l6-7'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<noscript>
+  <div style="max-width:430px;margin:0 auto;padding:24px 18px;font-family:-apple-system,'Segoe UI',sans-serif;color:#26343d;line-height:1.6">
+    <h1 style="letter-spacing:.3em;font-size:28px">PACKTUAL</h1>
+    <p><i>Finally, a trip plan you'll actually follow.</i></p>
+    <p>Packtual checks your trip plan, not just lists it: overloaded days, missing transport legs, tight transfers, lodging gaps, backtracking routes, closed-weekday conflicts and budget settlement — computed live from one JSON model, editable in the browser, stored only on your device.</p>
+    <p><b>Sample trip:</b> Japan Winter Route, 11 days — Sapporo, Otaru, Jozankei, Osaka, Kyoto, Tokyo. Sample estimated budget ¥188,900 (illustrative). Tabs: Itinerary, Transport, Bookings, Budget, Checklist.</p>
+    <p>This interactive demo needs JavaScript. Please enable it to explore the plan and watch Plan Checks react as you edit.</p>
+  </div>
+</noscript>
+
+<div class="phone">
+  <div class="topbar">
+    <button class="circle" id="menuBtn" type="button" aria-label="Trips and plan tools" title="Switch sample trip, import/export JSON">&#9776;</button>
+    <div class="circle">
+      <a class="mapbtn" id="topMapLink" href="https://www.google.com/maps/search/?api=1&query=Sapporo+Hokkaido" target="_blank" rel="noopener" title="Open start city in Google Maps">
+        <img class="static-avatar" id="avatarImg" src="./assets/avatar.webp" alt="DRIFT — open map">
+      </a>
+    </div>
+    <button class="circle" id="editBtn" type="button" aria-label="Toggle edit mode" title="Edit plan to test Plan Checks live">&#8230;</button>
+  </div>
+
+  <div class="cover">
+    <img class="art" id="coverImg" src="./assets/cover.webp" alt="Snow cabin cover illustration">
+    <div class="cities" id="coverCities"></div>
+    <h1>PACKTUAL</h1>
+    <div class="tag">Finally, a trip plan you&rsquo;ll actually follow.</div>
+    <div class="route" id="coverRoute"></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="statBudget">&yen;188,900</b><span>SAMPLE ESTIMATED BUDGET</span></div>
+    <div class="stat"><b id="checksCount">0</b><span>PLAN CHECKS</span></div>
+    <div class="stat"><b id="statChecklist">0/12</b><span>CHECKLIST</span></div>
+    <span class="diamond" aria-hidden="true"></span>
+  </div>
+
+  <section class="checks" id="planChecks" aria-label="Plan checks">
+    <div class="checks-head">
+      <h2>PLAN CHECKS</h2>
+      <div class="checks-actions">
+        <button class="pill-btn" id="toggleEditPill" type="button">Edit plan</button>
+      </div>
+    </div>
+    <div class="sub" id="checksSub">Checking this plan&hellip;</div>
+    <div id="checksList"></div>
+  </section>
+
+  <div class="edit-banner" id="editBanner">
+    <span><b>Edit mode:</b> modify times, venues, legs, bookings, or costs — Plan Checks recompute live and save locally.</span>
+    <span style="display:flex;gap:6px;flex:none">
+      <button class="mini-btn" id="resetBtnInline" type="button">Reset</button>
+      <button class="mini-btn" id="doneEditBtn" type="button">Done</button>
+    </span>
+  </div>
+
+  <div class="edit-banner" id="dirtyBanner" style="display:none;border-style:solid;background:#fdf3e3;border-color:#d9b878">
+    <span><b>You are viewing your edited copy</b> (saved on this device only). The default sample is one tap away.</span>
+    <button class="mini-btn" id="dirtyResetBtn" type="button" style="font-weight:700">Reset to sample</button>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-tab="itinerary" role="tab" aria-selected="true">Itinerary</button>
+    <button class="tab" data-tab="transport" role="tab" aria-selected="false">Transport</button>
+    <button class="tab" data-tab="bookings" role="tab" aria-selected="false">Bookings</button>
+    <button class="tab" data-tab="budget" role="tab" aria-selected="false">Budget</button>
+    <button class="tab" data-tab="checklist" role="tab" aria-selected="false">Checklist</button>
+  </div>
+
+  <div class="panel on" id="panel-itinerary"></div>
+  <div class="panel" id="panel-transport"></div>
+  <div class="panel" id="panel-bookings"></div>
+  <div class="panel" id="panel-budget"></div>
+  <div class="panel" id="panel-checklist"></div>
+
+  <div class="foot">
+    <div class="foot-ornament" aria-hidden="true">
+      <span class="foot-line"></span>
+      <span class="foot-mark"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M12 3l-2.4 2.8M12 3l2.4 2.8M12 21l-2.4-2.8M12 21l2.4-2.8"/></svg></span>
+      <span class="foot-line"></span>
+    </div>
+    <img class="foot-drift" id="footDriftImg" src="./assets/footDrift.webp" alt="" aria-hidden="true">
+    <div class="foot-note">Packtual &mdash; local-first trip checker</div>
+    <div>Sample estimated budget shown for illustration.</div>
+    <div>DRIFT keeps quiet watch over the plan.</div>
+  </div>
+</div>
+
+<div class="route-progress route-bottom" id="routeBottom">
+  <img class="route-marker" id="routeMarkerImg" src="./assets/routeMark.webp" style="left:6%" alt="" aria-hidden="true">
+  <div class="route-line" id="routeDots"></div>
+  <div class="route-labels" id="routeLabels"></div>
+</div>
+
+<!-- Map modal -->
+<div class="modal" id="mapModal" role="dialog" aria-modal="true" aria-labelledby="mapTitle">
+  <div class="sheet">
+    <button class="close" id="mapClose" type="button" aria-label="Close">&times;</button>
+    <h3 id="mapTitle"></h3>
+    <div class="sub" id="mapSub"></div>
+    <iframe id="mapFrame" title="Route map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    <ol class="steps" id="mapSteps"></ol>
+    <a class="openmaps" id="mapOpen" href="#" target="_blank" rel="noopener">Open in Google Maps &#8599;</a>
+    <p class="note">If the embedded map is blocked by browser privacy settings, use the button above for full transit directions in Google Maps.</p>
+  </div>
+</div>
+
+<!-- Menu & Simulator modal -->
+<div class="modal" id="menuModal" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+  <div class="sheet">
+    <button class="close" id="menuClose" type="button" aria-label="Close">&times;</button>
+    <h3 id="menuTitle">Trips &amp; Plan Tools</h3>
+    <div class="sub">Local-first storage &mdash; no account needed. Switch trips or inspect the live JSON model.</div>
+
+    <div class="menu-section">
+      <h4>Sample trips</h4>
+      <button class="preset-btn" data-preset="japan" type="button">
+        <b>Japan Winter Route &middot; 11 days</b>
+        <span>Sapporo &rarr; Otaru &rarr; Osaka &rarr; Kyoto &rarr; Tokyo (default showcase)</span>
+      </button>
+      <button class="preset-btn" data-preset="stress" type="button">
+        <b>Kyoto Weekend &mdash; Conflict Stress Test &middot; 3 days</b>
+        <span>Deliberately triggers closed-day, backtracking, lodging gap, tight transfer &amp; budget cap checks</span>
+      </button>
+    </div>
+
+    <div class="menu-section">
+      <h4>Quick actions</h4>
+      <button class="openmaps" id="menuToggleEdit" type="button">Toggle Edit Mode</button>
+      <button class="openmaps sec" id="menuReset" type="button">Reset Current Trip to Default</button>
+    </div>
+
+    <div class="menu-section">
+      <h4>Import / Export Trip JSON</h4>
+      <textarea class="json-box" id="jsonBox" spellcheck="false" aria-label="Trip JSON"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="mini-btn" id="copyJsonBtn" type="button">Copy JSON</button>
+        <button class="mini-btn" id="downloadJsonBtn" type="button">Download .json</button>
+        <button class="mini-btn" id="importJsonBtn" type="button">Apply JSON</button>
+      </div>
+      <div class="note" id="jsonStatus" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./src/data.js"></script>
+<script src="./src/checks.js"></script>
+<script src="./src/app.js"></script>
+</body>
+</html>

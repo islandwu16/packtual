@@ -1,0 +1,15 @@
+version: 1
+frontend:
+  phases:
+    build:
+      commands:
+        - node test/checks.test.mjs
+  artifacts:
+    baseDirectory: .
+    files:
+      - index.html
+      - styles.css
+      - src/**/*
+      - assets/**/*
+  cache:
+    paths: []
