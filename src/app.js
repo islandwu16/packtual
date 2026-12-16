@@ -2,6 +2,7 @@
 (function(){
   const PRESETS = window.PACKTUAL_PRESETS;
   const { WEEKDAYS, MONTHS, isValidISO, parseISO, fmtShortDate, fmtDateRange, runPlanChecks } = window.PACKTUAL_CHECKS;
+  const { normalizeTrip, parsePlainTextPlan, encodeShare, decodeShare, insertItemSorted, resortDayItems } = window.PACKTUAL_TRIP;
 
   /* Asset paths (overridden by window.PACKTUAL_ASSETS in single-file bundle) */
   const ASSETS = window.PACKTUAL_ASSETS || {
@@ -41,11 +42,11 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed._v === STATE_VERSION && parsed.meta && Array.isArray(parsed.days)) return parsed;
+        if (parsed && parsed._v === STATE_VERSION) return normalizeTrip(parsed);
         localStorage.removeItem(STORAGE_KEY);
       }
     } catch (e) {}
-    return clone(PRESETS.japan);
+    return normalizeTrip(clone(PRESETS.japan));
   }
 
   let state = loadState();
@@ -57,6 +58,24 @@
     state._v = STATE_VERSION;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
     updateDirtyBanner();
+  }
+
+  /* Trial-render a candidate trip before persisting it, so a partial
+     import or broken share link can never white-screen the app. */
+  function applyTrip(candidate, opts){
+    const prev = state;
+    try {
+      const next = normalizeTrip(candidate);
+      runPlanChecks(next);
+      state = next;
+      renderAll();
+      if (!opts || opts.save !== false) saveState();
+      return true;
+    } catch (err) {
+      state = prev;
+      try { renderAll(); } catch (e) {}
+      return false;
+    }
   }
 
   /* Compare structural plan fields only — ticking checklist items shouldn't trigger an "edited copy" warning */
@@ -117,12 +136,13 @@
       return { origin: 'New Chitose Airport', destination: 'Kansai International Airport' };
     }
     if (/Narita/i.test(txt)) {
-      return { origin: 'Narita International Airport', destination: 'Home Airport' };
+      return { origin: 'Narita International Airport', destination: 'Narita International Airport' };
     }
     if (/Haneda/i.test(txt) && /Sapporo/i.test(txt)) {
       return { origin: 'Haneda Airport', destination: 'New Chitose Airport' };
     }
-    return { origin: (item && item.area) || 'Departure Airport', destination: 'Arrival Airport' };
+    const dep = (item && item.area) || 'Departure Airport';
+    return { origin: dep, destination: dep };
   }
 
   function renderAll(){
@@ -151,7 +171,20 @@
     // Plan Checks (clickable rows jump to target day/tab)
     lastChecks = runPlanChecks(state);
     const warns = lastChecks.filter(r => r.level === 'warn').length;
-    document.getElementById('checksCount').textContent = warns;
+    const passed = lastChecks.length - warns;
+    const checksCountEl = document.getElementById('checksCount');
+    const checksLabelEl = document.getElementById('checksLabel');
+    checksCountEl.textContent = warns + ' / ' + lastChecks.length;
+    checksCountEl.className = warns ? 'warns' : 'all-clear';
+    checksLabelEl.textContent = warns ? 'WARNINGS' : 'ALL CLEAR';
+    checksLabelEl.className = warns ? 'warns' : 'all-clear';
+    const fab = document.getElementById('checksFab');
+    const fabText = warns + ' alert' + (warns === 1 ? '' : 's') + ' · ' + passed + ' passed';
+    if (document.getElementById('checksFabText').textContent !== fabText) {
+      document.getElementById('checksFabText').textContent = fabText;
+      fab.classList.remove('pop'); void fab.offsetWidth; fab.classList.add('pop');
+    }
+    fab.className = 'checks-fab ' + (warns ? 'has-warns' : 'all-clear');
     document.getElementById('checksSub').textContent =
       warns + ' thing' + (warns === 1 ? '' : 's') + ' to watch, ' + (lastChecks.length - warns) +
       ' checks passed — tap any check to jump to its section.';
@@ -175,7 +208,10 @@
           (editMode
             ? '<input class="time-input" data-act="edit-item-time" data-d="' + di + '" data-i="' + ii + '" value="' + esc(it.time) + '" placeholder="HH:MM" aria-label="Item time (HH:MM)">'
             : '<span class="time">' + esc(it.time) + '</span>') +
-          '<span class="item-text">' + esc(it.text) + closedNote + '</span>' +
+          (editMode
+            ? '<span class="item-edit"><input class="item-text-input" data-act="edit-item-text" data-d="' + di + '" data-i="' + ii + '" value="' + esc(it.text) + '" aria-label="Activity description">' +
+              '<input class="item-area-input" data-act="edit-item-area" data-d="' + di + '" data-i="' + ii + '" value="' + esc(it.area || '') + '" placeholder="Area (for backtracking check)" aria-label="Area"></span>'
+            : '<span class="item-text">' + esc(it.text) + closedNote + '</span>') +
           '<button class="mini-btn del edit-only" data-act="del-item" data-d="' + di + '" data-i="' + ii + '" type="button" title="Remove">&times;</button>' +
           '</li>';
       }).join('');
@@ -242,6 +278,15 @@
       '<input name="checkIn" type="date" value="' + esc(state.days[0] ? state.days[0].date : '2027-01-20') + '" required>' +
       '<input name="checkOut" type="date" value="' + esc(state.days[1] ? state.days[1].date : '2027-01-21') + '" required>' +
       '<button class="mini-btn" type="submit">+ Add stay</button>' +
+    '</form>' +
+    '<form class="inline-form edit-block" data-act="add-activity" style="margin-top:10px">' +
+      '<input name="name" placeholder="Venue / activity name" required style="flex:1;min-width:150px">' +
+      '<input name="date" type="date" value="' + esc(state.days[0] ? state.days[0].date : '2027-01-20') + '" required>' +
+      '<input name="time" placeholder="11:00" style="width:72px" aria-label="Time">' +
+      '<select name="closed" aria-label="Closed weekday"><option value="">Open all week</option>' +
+      WEEKDAYS.map((w, idx) => '<option value="' + idx + '">Closed ' + w + '</option>').join('') +
+      '</select>' +
+      '<button class="mini-btn" type="submit">+ Add venue</button>' +
     '</form>';
 
     // Budget panel
@@ -407,6 +452,7 @@
     if (scrollToTabs) {
       window.scrollTo({ top: document.querySelector('.tabs').offsetTop - 8, behavior: 'smooth' });
     }
+    if (name === 'itinerary') requestAnimationFrame(syncRouteByScroll);
   }
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab, true)));
 
@@ -419,15 +465,24 @@
     if (!L) return;
     document.getElementById('mapTitle').textContent = L.title;
     document.getElementById('mapSub').textContent = L.sub || '';
-    document.getElementById('mapFrame').src =
-      'https://maps.google.com/maps?saddr=' + encodeURIComponent(L.origin) +
-      '&daddr=' + encodeURIComponent(L.destination) + '&output=embed';
+    const isFlight = L.mode === 'flight' || /home airport|arrival airport/i.test(L.destination || '');
+    if (isFlight) {
+      /* Flights: locate the departure airport only — a transit route
+         across countries would just error in the embed. */
+      document.getElementById('mapFrame').src =
+        'https://maps.google.com/maps?q=' + encodeURIComponent(L.origin) + '&output=embed';
+    } else {
+      document.getElementById('mapFrame').src =
+        'https://maps.google.com/maps?saddr=' + encodeURIComponent(L.origin) +
+        '&daddr=' + encodeURIComponent(L.destination) + '&output=embed';
+    }
     document.getElementById('mapSteps').innerHTML = (L.steps || []).map((x, i) =>
       '<li><span class="n">' + (i + 1) + '</span><span>' + esc(x) + '</span></li>'
     ).join('');
-    document.getElementById('mapOpen').href =
-      'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(L.origin) +
-      '&destination=' + encodeURIComponent(L.destination) + '&travelmode=transit';
+    document.getElementById('mapOpen').href = isFlight
+      ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(L.origin)
+      : 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(L.origin) +
+        '&destination=' + encodeURIComponent(L.destination) + '&travelmode=transit';
     mapModal.classList.add('on');
     document.body.style.overflow = 'hidden';
   }
@@ -460,7 +515,7 @@
   });
   function resetCurrentTrip(){
     const presetKey = PRESETS[state.id] ? state.id : 'japan';
-    state = clone(PRESETS[presetKey]);
+    state = normalizeTrip(clone(PRESETS[presetKey]));
     if (presetKey === 'japan') {
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
     } else {
@@ -477,7 +532,7 @@
   document.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => {
     const key = btn.dataset.preset;
     if (!PRESETS[key]) return;
-    state = clone(PRESETS[key]);
+    state = normalizeTrip(clone(PRESETS[key]));
     saveState();
     renderAll();
     closeModals();
@@ -499,10 +554,9 @@
   document.getElementById('importJsonBtn').addEventListener('click', () => {
     try {
       const parsed = JSON.parse(document.getElementById('jsonBox').value);
-      if (!parsed || !parsed.meta || !Array.isArray(parsed.days)) throw new Error('Missing meta or days array.');
-      state = parsed;
-      saveState();
-      renderAll();
+      if (!parsed || typeof parsed !== 'object') throw new Error('JSON must be a trip object.');
+      if (!applyTrip(parsed)) throw new Error('That trip could not be rendered; your current plan is untouched.');
+      document.getElementById('jsonStatus').textContent = 'Imported — missing fields were filled with safe defaults.';
       closeModals();
     } catch (err) {
       document.getElementById('jsonStatus').textContent = 'Invalid JSON: ' + err.message;
@@ -573,7 +627,18 @@
       state.bookings[+el.dataset.i].checkOut = el.value;
       saveState(); renderAll();
     } else if (act === 'edit-item-time') {
-      state.days[+el.dataset.d].items[+el.dataset.i].time = el.value.trim() || 'Flex';
+      const day = state.days[+el.dataset.d];
+      day.items[+el.dataset.i].time = el.value.trim() || 'Flex';
+      resortDayItems(day);
+      saveState(); renderAll();
+    } else if (act === 'edit-item-text') {
+      const v = el.value.trim();
+      if (v) state.days[+el.dataset.d].items[+el.dataset.i].text = v;
+      saveState(); renderAll();
+    } else if (act === 'edit-item-area') {
+      const item = state.days[+el.dataset.d].items[+el.dataset.i];
+      const v = el.value.trim();
+      if (v) item.area = v; else delete item.area;
       saveState(); renderAll();
     } else if (act === 'edit-day-date') {
       if (isValidISO(el.value)) {
@@ -604,7 +669,7 @@
     if (act === 'add-item') {
       const di = +form.dataset.d;
       const closedVal = fd.get('closed');
-      state.days[di].items.push({
+      insertItemSorted(state.days[di].items, {
         time: (fd.get('time') || '').trim() || 'Flex',
         text: (fd.get('text') || '').trim(),
         area: (fd.get('area') || '').trim() || undefined,
@@ -634,6 +699,17 @@
         details: 'Added in Edit mode'
       });
       saveState(); renderAll();
+    } else if (act === 'add-activity') {
+      const closedVal = fd.get('closed');
+      state.bookings.push({
+        kind: 'activity',
+        name: (fd.get('name') || '').trim(),
+        date: fd.get('date'),
+        time: (fd.get('time') || '').trim(),
+        closedWeekdays: closedVal !== '' ? [Number(closedVal)] : [],
+        details: 'Added in Edit mode'
+      });
+      saveState(); renderAll();
     } else if (act === 'add-budget') {
       state.budget.items.push({
         label: (fd.get('label') || '').trim(),
@@ -643,6 +719,53 @@
     } else if (act === 'add-check') {
       state.checklist.push({ text: (fd.get('text') || '').trim(), done: false });
       saveState(); renderAll();
+    }
+  });
+
+  /* Floating checks status -> back to Plan Checks */
+  document.getElementById('checksFab').addEventListener('click', () => {
+    document.getElementById('planChecks').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  /* Paste plain-text plan */
+  const PASTE_EXAMPLE = [
+    '# Kyoto Long Weekend',
+    '2027-03-01',
+    '09:00 Flight to Osaka @ Kansai Airport',
+    '13:00 Check in and drop bags @ Kyoto Station',
+    '15:00 Fushimi Inari shrine walk @ Fushimi',
+    '2027-03-02',
+    '10:00 Arashiyama bamboo grove @ Arashiyama',
+    '14:00 Museum (closed Tue) @ Central Kyoto',
+    'Budget cap: 80000'
+  ].join('\n');
+  document.getElementById('pasteExampleBtn').addEventListener('click', () => {
+    document.getElementById('pasteBox').value = PASTE_EXAMPLE;
+    document.getElementById('pasteStatus').textContent = 'Example loaded — tap “Check my plan”.';
+  });
+  document.getElementById('pasteApplyBtn').addEventListener('click', () => {
+    try {
+      const { trip } = parsePlainTextPlan(document.getElementById('pasteBox').value);
+      if (!applyTrip(trip)) throw new Error('That plan could not be rendered.');
+      closeModals();
+      setEditMode(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      document.getElementById('pasteStatus').textContent = err.message;
+    }
+  });
+
+  /* Zero-backend share link: whole trip compressed into #plan= */
+  document.getElementById('shareBtn').addEventListener('click', async () => {
+    const status = document.getElementById('shareStatus');
+    try {
+      const payload = await encodeShare(state);
+      const url = location.origin + location.pathname + '#plan=' + payload;
+      document.getElementById('shareBox').value = url;
+      if (navigator.clipboard) await navigator.clipboard.writeText(url).catch(() => {});
+      status.textContent = 'Link copied (' + url.length + ' characters). Anyone opening it sees this exact plan — no account needed.';
+    } catch (err) {
+      status.textContent = 'Could not build a share link in this browser.';
     }
   });
 
@@ -702,4 +825,14 @@
   })();
 
   renderAll();
+
+  /* Open a shared plan from #plan=… (trial-rendered before saving) */
+  (async function loadSharedPlan(){
+    const m = /#plan=([A-Za-z0-9._-]+)/.exec(location.hash || '');
+    if (!m) return;
+    try {
+      const shared = await decodeShare(m[1]);
+      applyTrip(shared);
+    } catch (err) { /* keep the local plan; a bad link must not break the page */ }
+  })();
 })();

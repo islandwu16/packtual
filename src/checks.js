@@ -1,6 +1,7 @@
 /* Packtual — pure, data-driven 7-rule Plan Checks engine (browser + Node) */
 (function(root){
   const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const WEEKDAYS_FULL = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
   const MAX_NIGHTS = 120;
@@ -78,6 +79,10 @@
       add('pass', 'Day load', 'No overloaded days',
         'Longest timed span is ' + fmtDur(longest.span) + ' on ' + longest.date + ' (within ' + fmtDur(maxSpan) + ' limit).',
         { tab: 'itinerary', dayIndex: longest.dayIndex });
+    } else {
+      add('pass', 'Day load', 'No overloaded days',
+        'No day has two or more timed items yet, so no day can run over the ' + fmtDur(maxSpan) + ' limit.',
+        { tab: 'itinerary', dayIndex: 0 });
     }
 
     // 2. Missing transport legs: verify flights & overnight buses in itinerary exist in Transport
@@ -195,6 +200,12 @@
       }
     }
 
+    if (validDates.length < 2) {
+      add('pass', 'Lodging', 'No overnight stay to cover yet',
+        'Add at least two dated days and Packtual will check every night between them for a bed.',
+        { tab: 'bookings' });
+    }
+
     // 5. Backtracking: detect A -> B -> A non-base bounces or corridor order reversals
     const zigzags = [];
     const verifiedCorridors = [];
@@ -256,7 +267,7 @@
       checkedVenues.push(name + ' (' + WEEKDAYS[wd] + ')');
       if (closedDays.includes(wd)) {
         conflicts.push({
-          text: name + ' is closed on ' + closedDays.map(d => WEEKDAYS[d] + 's').join('/') + ' — scheduled on ' + fmtShortDate(isoDate),
+          text: name + ' is closed on ' + closedDays.map(d => WEEKDAYS_FULL[d]).join('/') + ' — scheduled on ' + fmtShortDate(isoDate),
           target
         });
       }
