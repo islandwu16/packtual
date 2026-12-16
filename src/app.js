@@ -1,8 +1,8 @@
 /* Packtual — local-first UI, interactive editor, DRIFT route progress & snow canvas */
 (function(){
   const PRESETS = window.PACKTUAL_PRESETS;
-  const { WEEKDAYS, MONTHS, isValidISO, parseISO, fmtShortDate, fmtDateRange, runPlanChecks } = window.PACKTUAL_CHECKS;
-  const { normalizeTrip, parsePlainTextPlan, encodeShare, decodeShare, insertItemSorted, resortDayItems } = window.PACKTUAL_TRIP;
+  const { WEEKDAYS, MONTHS, isValidISO, parseISO, fmtShortDate, fmtDateRange, parseMins, runPlanChecks } = window.PACKTUAL_CHECKS;
+  const { normalizeTrip, parsePlainTextPlan, encodeShare, decodeShare, insertItemSorted, resortDayItems, routeProgressX } = window.PACKTUAL_TRIP;
 
   /* Asset paths (overridden by window.PACKTUAL_ASSETS in single-file bundle) */
   const ASSETS = window.PACKTUAL_ASSETS || {
@@ -37,15 +37,27 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function loadState(){
+  function backupRawState(raw, suffix){
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
+      const key = STORAGE_KEY + '_backup_' + suffix;
+      if (!localStorage.getItem(key)) localStorage.setItem(key, raw);
+    } catch (e) { /* backup is best-effort; never block startup */ }
+  }
+  function loadState(){
+    let raw = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+    if (raw) {
+      try {
         const parsed = JSON.parse(raw);
         if (parsed && parsed._v === STATE_VERSION) return normalizeTrip(parsed);
-        localStorage.removeItem(STORAGE_KEY);
+        /* Older schema: keep a backup copy, then migrate through
+           normalizeTrip instead of deleting the user's trip. */
+        backupRawState(raw, 'v' + ((parsed && parsed._v) || 'unknown'));
+        return normalizeTrip(parsed);
+      } catch (e) {
+        backupRawState(raw, 'corrupt');
       }
-    } catch (e) {}
+    }
     return normalizeTrip(clone(PRESETS.japan));
   }
 
@@ -56,8 +68,36 @@
 
   function saveState(){
     state._v = STATE_VERSION;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    let ok = true;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch (e) { ok = false; }
+    const banner = document.getElementById('storageBanner');
+    if (banner) banner.style.display = ok ? 'none' : 'flex';
     updateDirtyBanner();
+    return ok;
+  }
+
+  /* One-level undo for destructive replaces (reset / preset switch / import) */
+  let undoSnapshot = null;
+  function snapshotForUndo(label){
+    undoSnapshot = { label, state: clone(state) };
+    const banner = document.getElementById('undoBanner');
+    const text = document.getElementById('undoText');
+    if (text) text.textContent = label;
+    if (banner) banner.style.display = 'flex';
+  }
+  function hideUndo(){
+    undoSnapshot = null;
+    const banner = document.getElementById('undoBanner');
+    if (banner) banner.style.display = 'none';
+  }
+  function showToast(msg){
+    const toast = document.getElementById('toast');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.add('on');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toast.classList.remove('on'), 4200);
   }
 
   /* Trial-render a candidate trip before persisting it, so a partial
@@ -67,6 +107,7 @@
     try {
       const next = normalizeTrip(candidate);
       runPlanChecks(next);
+      if (opts && opts.undoLabel) snapshotForUndo(opts.undoLabel);
       state = next;
       renderAll();
       if (!opts || opts.save !== false) saveState();
@@ -95,6 +136,8 @@
   function updateDirtyBanner(){
     const el = document.getElementById('dirtyBanner');
     if (el) el.style.display = isDirty() ? 'flex' : 'none';
+    const btn = document.getElementById('dirtyResetBtn');
+    if (btn) btn.textContent = PRESETS[state.id] ? 'Reset to sample' : 'Reset to blank template';
   }
 
   /* Frame ornaments (region landmark line-art) */
@@ -145,7 +188,48 @@
     return { origin: dep, destination: dep };
   }
 
+  /* renderAll replaces panel DOM; remember the focused field so continuous
+     editing doesn't lose focus/caret. Only restore if focus was actually
+     lost to <body> — never steal it back from a field the user tabbed to. */
+  function captureFocus(){
+    const ae = document.activeElement;
+    if (!ae || ae === document.body || !/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(ae.tagName)) return null;
+    const key = { id: ae.id || '', act: ae.dataset ? ae.dataset.act || '' : '',
+      d: ae.dataset ? ae.dataset.d : undefined, i: ae.dataset ? ae.dataset.i : undefined,
+      name: ae.getAttribute('name') || '',
+      formAct: ae.form && ae.form.dataset ? ae.form.dataset.act || '' : '',
+      formD: ae.form && ae.form.dataset ? ae.form.dataset.d : undefined };
+    try { key.selStart = ae.selectionStart; key.selEnd = ae.selectionEnd; } catch (e) {}
+    return key;
+  }
+  function restoreFocus(key){
+    if (!key) return;
+    const ae = document.activeElement;
+    if (ae && ae !== document.body && ae.isConnected) return;
+    let el = null;
+    if (key.id) el = document.getElementById(key.id);
+    if (!el && key.act) {
+      el = [...document.querySelectorAll('[data-act="' + key.act + '"]')].find(x =>
+        (key.d === undefined || x.dataset.d === key.d) &&
+        (key.i === undefined || x.dataset.i === key.i));
+    }
+    if (!el && key.name && key.formAct) {
+      const form = [...document.querySelectorAll('form[data-act="' + key.formAct + '"]')]
+        .find(f => key.formD === undefined || f.dataset.d === key.formD);
+      if (form) el = form.querySelector('[name="' + key.name + '"]');
+    }
+    if (!el) return;
+    el.focus();
+    if (key.selStart != null && el.setSelectionRange) {
+      try { el.setSelectionRange(key.selStart, key.selEnd); } catch (e) {}
+    }
+  }
   function renderAll(){
+    const focusKey = captureFocus();
+    renderAllInner();
+    restoreFocus(focusKey);
+  }
+  function renderAllInner(){
     const cur = state.meta.currency || '¥';
     const totalBudget = state.budget.items.reduce((a, b) => a + (Number(b.amount) || 0), 0);
     const doneCount = state.checklist.filter(c => c.done).length;
@@ -234,8 +318,13 @@
     }).join('');
 
     // Transport panel
-    const hasMissingFlight = state.days.some(d => d.items.some(it => it.type === 'flight' || /\bflight\b/i.test(it.text))) &&
-      state.days.some(d => d.items.some(it => it.type === 'flight' || /\bflight\b/i.test(it.text)) && !state.legs.some(l => l.mode === 'flight' && l.dayDate === d.date));
+    const flightItemsByDate = {};
+    state.days.forEach(d => {
+      const n = d.items.filter(it => it.type === 'flight' || /\bflight\b/i.test(it.text)).length;
+      if (n) flightItemsByDate[d.date] = n;
+    });
+    const hasMissingFlight = Object.keys(flightItemsByDate).some(date =>
+      state.legs.filter(l => l.mode === 'flight' && l.dayDate === date).length < flightItemsByDate[date]);
     document.getElementById('panel-transport').innerHTML =
       '<p class="note">Tap any leg for a detailed map, step-by-step directions and transfer notes.</p>' +
       (hasMissingFlight
@@ -304,7 +393,7 @@
       ).join('') +
       '<div class="brow total"><span>Total</span><span>' + esc(cur + totalBudget.toLocaleString('en-US')) + '</span></div>' +
       '<div class="cap-row edit-block"><span>Optional budget cap (' + esc(cur) + ')</span>' +
-      '<input class="budget-input" type="number" min="0" step="1000" id="budgetCapInput" placeholder="None" value="' + (state.meta.budgetCap || '') + '"></div>' +
+      '<input class="budget-input" type="number" min="0" step="1000" id="budgetCapInput" placeholder="None" value="' + (state.meta.budgetCap == null ? '' : state.meta.budgetCap) + '"></div>' +
       '<form class="inline-form edit-block" data-act="add-budget">' +
         '<input name="label" placeholder="Category (e.g. Rail pass)" required style="flex:1;min-width:140px">' +
         '<input name="amount" type="number" min="0" step="100" placeholder="5000" required style="width:90px">' +
@@ -390,26 +479,29 @@
   function syncRouteByScroll(){
     const stops = state.meta.routeStops || [];
     if (!stops.length || activeTab !== 'itinerary') return;
-    const dayEls = document.querySelectorAll('#panel-itinerary .day');
+    const dayEls = [...document.querySelectorAll('#panel-itinerary .day')];
     if (!dayEls.length) return;
-    const anchorY = window.scrollY + 180;
-    let currentDay = 0;
-    dayEls.forEach((el, idx) => { if (el.offsetTop <= anchorY) currentDay = idx; });
-    let curIdx = 0;
-    for (let i = 0; i < stops.length; i++) {
-      if (currentDay >= stops[i].dayIndex) curIdx = i;
+    /* Anchor line at 38% of the viewport: whichever Day card crosses it is
+       "current", and the fraction through that card interpolates DRIFT
+       smoothly between city stops. Rect-based, so layout offsets of the
+       .phone column can never skew it. */
+    const anchorY = window.innerHeight * 0.38;
+    let dayFloat = 0;
+    let found = false;
+    for (let i = 0; i < dayEls.length; i++) {
+      const rect = dayEls[i].getBoundingClientRect();
+      if (rect.bottom > anchorY) {
+        const frac = rect.height > 0
+          ? Math.min(1, Math.max(0, (anchorY - rect.top) / rect.height)) : 0;
+        dayFloat = i + frac;
+        found = true;
+        break;
+      }
     }
-    const cur = stops[curIdx];
-    const next = stops[curIdx + 1];
-    let x = cur.x;
-    if (next && next.dayIndex > cur.dayIndex) {
-      const frac = Math.min(1, Math.max(0, (currentDay - cur.dayIndex) / (next.dayIndex - cur.dayIndex)));
-      x = cur.x + (next.x - cur.x) * frac;
-    } else if (curIdx === stops.length - 1 && state.days.length - 1 > cur.dayIndex) {
-      const frac = Math.min(1, Math.max(0, (currentDay - cur.dayIndex) / (state.days.length - 1 - cur.dayIndex)));
-      x = cur.x + (94 - cur.x) * frac;
-    }
-    setRouteProgress(x, curIdx);
+    if (!found) dayFloat = dayEls.length - 1;
+    let activeIdx = 0;
+    stops.forEach((stop, i) => { if (dayFloat >= stop.dayIndex) activeIdx = i; });
+    setRouteProgress(routeProgressX(stops, dayFloat, state.days.length), activeIdx);
   }
 
   let dayObserver = null;
@@ -421,6 +513,7 @@
     }, { rootMargin: '-160px 0px -55% 0px', threshold: 0 });
     document.querySelectorAll('#panel-itinerary .day').forEach(el => dayObserver.observe(el));
   }
+  window.addEventListener('resize', () => requestAnimationFrame(syncRouteByScroll), { passive: true });
   let scrollTick = false;
   window.addEventListener('scroll', () => {
     if (scrollTick) return;
@@ -447,6 +540,7 @@
       const on = x.dataset.tab === name;
       x.classList.toggle('on', on);
       x.setAttribute('aria-selected', on ? 'true' : 'false');
+      x.tabIndex = on ? 0 : -1;
     });
     document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'panel-' + name));
     if (scrollToTabs) {
@@ -455,12 +549,35 @@
     if (name === 'itinerary') requestAnimationFrame(syncRouteByScroll);
   }
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab, true)));
+  document.querySelector('.tabs').addEventListener('keydown', e => {
+    const tabs = [...document.querySelectorAll('.tab')];
+    const idx = tabs.indexOf(document.activeElement);
+    if (idx < 0) return;
+    let next = null;
+    if (e.key === 'ArrowRight') next = tabs[(idx + 1) % tabs.length];
+    else if (e.key === 'ArrowLeft') next = tabs[(idx - 1 + tabs.length) % tabs.length];
+    else if (e.key === 'Home') next = tabs[0];
+    else if (e.key === 'End') next = tabs[tabs.length - 1];
+    if (next) { e.preventDefault(); switchTab(next.dataset.tab, false); next.focus(); }
+  });
 
-  /* Modals */
+  /* Modals: autofocus, focus trap, Esc, focus return, background inert */
   const mapModal = document.getElementById('mapModal');
   const menuModal = document.getElementById('menuModal');
+  let modalReturnFocus = null;
+  function openModal(modal, trigger){
+    modalReturnFocus = trigger || document.activeElement;
+    modal.classList.add('on');
+    document.body.style.overflow = 'hidden';
+    ['.phone', '#routeBottom', '#checksFab'].forEach(sel => {
+      const el = document.querySelector(sel);
+      if (el && 'inert' in el) el.inert = true;
+    });
+    const first = modal.querySelector('.close') || modal.querySelector('button, input, textarea, select, a[href]');
+    if (first) first.focus();
+  }
 
-  function openMap(legIdx){
+  function openMap(legIdx, trigger){
     const L = state.legs[legIdx];
     if (!L) return;
     document.getElementById('mapTitle').textContent = L.title;
@@ -483,20 +600,38 @@
       ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(L.origin)
       : 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(L.origin) +
         '&destination=' + encodeURIComponent(L.destination) + '&travelmode=transit';
-    mapModal.classList.add('on');
-    document.body.style.overflow = 'hidden';
+    openModal(mapModal, trigger);
   }
   function closeModals(){
+    const wasOpen = mapModal.classList.contains('on') || menuModal.classList.contains('on');
     mapModal.classList.remove('on');
     menuModal.classList.remove('on');
     document.body.style.overflow = '';
     document.getElementById('mapFrame').src = '';
+    ['.phone', '#routeBottom', '#checksFab'].forEach(sel => {
+      const el = document.querySelector(sel);
+      if (el && 'inert' in el) el.inert = false;
+    });
+    if (wasOpen && modalReturnFocus && modalReturnFocus.isConnected) modalReturnFocus.focus();
+    modalReturnFocus = null;
   }
   document.getElementById('mapClose').addEventListener('click', closeModals);
   document.getElementById('menuClose').addEventListener('click', closeModals);
   mapModal.addEventListener('click', e => { if (e.target === mapModal) closeModals(); });
   menuModal.addEventListener('click', e => { if (e.target === menuModal) closeModals(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
+  document.addEventListener('keydown', e => {
+    const open = mapModal.classList.contains('on') ? mapModal
+      : menuModal.classList.contains('on') ? menuModal : null;
+    if (!open) return;
+    if (e.key === 'Escape') { closeModals(); return; }
+    if (e.key !== 'Tab') return;
+    const focusables = [...open.querySelectorAll('button, input, textarea, select, a[href], iframe')]
+      .filter(el => !el.disabled && el.offsetParent !== null);
+    if (!focusables.length) return;
+    const first = focusables[0], last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
 
   /* Top buttons & Menu tools */
   document.getElementById('editBtn').addEventListener('click', () => setEditMode(!editMode));
@@ -506,23 +641,34 @@
   document.getElementById('menuBtn').addEventListener('click', () => {
     document.getElementById('jsonBox').value = JSON.stringify(state, null, 2);
     document.getElementById('jsonStatus').textContent = '';
-    menuModal.classList.add('on');
-    document.body.style.overflow = 'hidden';
+    openModal(menuModal, document.getElementById('menuBtn'));
   });
   document.getElementById('menuToggleEdit').addEventListener('click', () => {
     closeModals();
     setEditMode(!editMode);
   });
   function resetCurrentTrip(){
-    const presetKey = PRESETS[state.id] ? state.id : 'japan';
-    state = normalizeTrip(clone(PRESETS[presetKey]));
-    if (presetKey === 'japan') {
-      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-    } else {
-      saveState();
-    }
+    const isPreset = !!PRESETS[state.id];
+    const target = isPreset ? 'the original sample trip' : 'a blank template (your imported trip will be replaced)';
+    if (!window.confirm('Reset this trip to ' + target + '? You can undo right after.')) return;
+    snapshotForUndo('Trip reset to ' + (isPreset ? 'sample' : 'blank template') + '.');
+    state = isPreset
+      ? normalizeTrip(clone(PRESETS[state.id]))
+      : normalizeTrip({ id: 'custom', meta: { title: 'My Trip' },
+          days: [{ date: '', title: 'Day 1', items: [] }],
+          budget: { note: 'Add your own figures in Edit mode.', items: [] } });
+    saveState();
     renderAll();
   }
+  document.getElementById('undoBtn').addEventListener('click', () => {
+    if (!undoSnapshot) return;
+    state = normalizeTrip(clone(undoSnapshot.state));
+    hideUndo();
+    saveState();
+    renderAll();
+    showToast('Undone — your previous trip is back.');
+  });
+  document.getElementById('undoDismissBtn').addEventListener('click', hideUndo);
   document.getElementById('resetBtnInline').addEventListener('click', resetCurrentTrip);
   document.getElementById('dirtyResetBtn').addEventListener('click', resetCurrentTrip);
   document.getElementById('menuReset').addEventListener('click', () => {
@@ -531,7 +677,8 @@
   });
   document.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => {
     const key = btn.dataset.preset;
-    if (!PRESETS[key]) return;
+    if (!PRESETS[key] || key === state.id) { closeModals(); return; }
+    snapshotForUndo('Switched sample trip.');
     state = normalizeTrip(clone(PRESETS[key]));
     saveState();
     renderAll();
@@ -555,7 +702,7 @@
     try {
       const parsed = JSON.parse(document.getElementById('jsonBox').value);
       if (!parsed || typeof parsed !== 'object') throw new Error('JSON must be a trip object.');
-      if (!applyTrip(parsed)) throw new Error('That trip could not be rendered; your current plan is untouched.');
+      if (!applyTrip(parsed, { undoLabel: 'Trip replaced by JSON import.' })) throw new Error('That trip could not be rendered; your current plan is untouched.');
       document.getElementById('jsonStatus').textContent = 'Imported — missing fields were filled with safe defaults.';
       closeModals();
     } catch (err) {
@@ -563,10 +710,24 @@
     }
   });
 
+  /* A numeric-looking but invalid time (14.30, 25:00) must not silently
+     become Flex — that would quietly disable the time-based checks. */
+  function invalidTimeValue(v){
+    const t = (v || '').trim();
+    return t !== '' && /^\d/.test(t) && parseMins(t) === null;
+  }
+  function flagInvalidTime(el, v){
+    el.classList.add('invalid');
+    el.setAttribute('aria-invalid', 'true');
+    showToast('“' + v + '” isn’t a valid time — use HH:MM like 14:30. The previous time was kept.');
+    el.focus();
+    if (el.select) el.select();
+  }
+
   /* Delegated interactions for panels */
   document.querySelector('.phone').addEventListener('click', e => {
     const legBtn = e.target.closest('.leg[data-leg]');
-    if (legBtn) { openMap(+legBtn.dataset.leg); return; }
+    if (legBtn) { openMap(+legBtn.dataset.leg, legBtn); return; }
 
     const actEl = e.target.closest('[data-act]');
     if (!actEl) return;
@@ -578,19 +739,20 @@
       state.legs.splice(+actEl.dataset.i, 1);
       saveState(); renderAll();
     } else if (act === 'quick-add-flight') {
-      const flightDays = state.days.filter(d => d.items.some(it => it.type === 'flight' || /\bflight\b/i.test(it.text)));
-      flightDays.forEach(d => {
-        if (!state.legs.some(l => l.mode === 'flight' && l.dayDate === d.date)) {
-          const it = d.items.find(x => x.type === 'flight' || /\bflight\b/i.test(x.text));
+      state.days.forEach(d => {
+        const flights = d.items.filter(it => it.type === 'flight' || /\bflight\b/i.test(it.text));
+        let covered = state.legs.filter(l => l.mode === 'flight' && l.dayDate === d.date).length;
+        flights.forEach(it => {
+          if (covered > 0) { covered--; return; }
           const route = inferFlightRoute(d, it);
           state.legs.push({
             dayDate: d.date, mode: 'flight',
-            title: it ? it.text : route.origin + ' → ' + route.destination,
-            sub: fmtShortDate(d.date) + (it && it.time ? ' · ' + it.time : '') + ' · Flight',
+            title: it.text,
+            sub: fmtShortDate(d.date) + (it.time ? ' · ' + it.time : '') + ' · Flight',
             origin: route.origin, destination: route.destination,
             steps: ['Arrive at ' + route.origin + ' 90–120 min before departure.', 'Check bags and clear security.']
           });
-        }
+        });
       });
       saveState(); renderAll();
     } else if (act === 'del-booking') {
@@ -608,7 +770,7 @@
   document.querySelector('.phone').addEventListener('change', e => {
     const el = e.target;
     if (el.id === 'budgetCapInput') {
-      state.meta.budgetCap = el.value ? Math.max(0, Number(el.value)) : null;
+      state.meta.budgetCap = el.value === '' ? null : Math.max(0, Number(el.value) || 0);
       saveState(); renderAll();
       return;
     }
@@ -627,6 +789,9 @@
       state.bookings[+el.dataset.i].checkOut = el.value;
       saveState(); renderAll();
     } else if (act === 'edit-item-time') {
+      if (invalidTimeValue(el.value)) { flagInvalidTime(el, el.value.trim()); return; }
+      el.classList.remove('invalid');
+      el.removeAttribute('aria-invalid');
       const day = state.days[+el.dataset.d];
       day.items[+el.dataset.i].time = el.value.trim() || 'Flex';
       resortDayItems(day);
@@ -667,6 +832,8 @@
     const fd = new FormData(form);
     const act = form.dataset.act;
     if (act === 'add-item') {
+      const timeInput = form.querySelector('[name="time"]');
+      if (invalidTimeValue(fd.get('time'))) { flagInvalidTime(timeInput, (fd.get('time') || '').trim()); return; }
       const di = +form.dataset.d;
       const closedVal = fd.get('closed');
       insertItemSorted(state.days[di].items, {
@@ -700,6 +867,10 @@
       });
       saveState(); renderAll();
     } else if (act === 'add-activity') {
+      if (invalidTimeValue(fd.get('time'))) {
+        flagInvalidTime(form.querySelector('[name="time"]'), (fd.get('time') || '').trim());
+        return;
+      }
       const closedVal = fd.get('closed');
       state.bookings.push({
         kind: 'activity',
@@ -746,7 +917,7 @@
   document.getElementById('pasteApplyBtn').addEventListener('click', () => {
     try {
       const { trip } = parsePlainTextPlan(document.getElementById('pasteBox').value);
-      if (!applyTrip(trip)) throw new Error('That plan could not be rendered.');
+      if (!applyTrip(trip, { undoLabel: 'Trip replaced by pasted plan.' })) throw new Error('That plan could not be rendered.');
       closeModals();
       setEditMode(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -783,11 +954,14 @@
     const ctx = c.getContext && c.getContext('2d');
     if (!ctx) return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const lowPower = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) ||
+      (navigator.deviceMemory && navigator.deviceMemory <= 2) ||
+      (navigator.connection && navigator.connection.saveData);
     let flakes = [], w, h, dpr, raf;
     function resize(){
       dpr = Math.min(devicePixelRatio || 1, 2); w = innerWidth; h = innerHeight;
       c.width = w * dpr; c.height = h * dpr;
-      const n = Math.round(Math.min(150, Math.max(70, w / 7)));
+      const n = lowPower ? 36 : Math.round(Math.min(80, Math.max(40, w / 11)));
       flakes = [];
       for (let i = 0; i < n; i++) {
         const big = Math.random() < 0.16;
@@ -819,8 +993,9 @@
     resize(); raf = requestAnimationFrame(draw);
     addEventListener('resize', () => { resize(); if (reduced) draw(0); });
     document.addEventListener('visibilitychange', () => {
+      cancelAnimationFrame(raf);
       if (document.hidden || reduced) return;
-      cancelAnimationFrame(raf); resize(); raf = requestAnimationFrame(draw);
+      resize(); raf = requestAnimationFrame(draw);
     });
   })();
 

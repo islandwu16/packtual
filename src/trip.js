@@ -117,7 +117,9 @@
         startMapQuery: asStr(meta.startMapQuery, cities[0] || ''),
         currency: asStr(meta.currency, '¥'),
         maxDaySpanMin: Math.max(60, asNum(meta.maxDaySpanMin, 840)),
-        budgetCap: meta.budgetCap == null || meta.budgetCap === '' ? null : Math.max(0, asNum(meta.budgetCap, 0)) || null,
+        // 0 is a valid cap; only missing/invalid means "no cap".
+        budgetCap: meta.budgetCap == null || meta.budgetCap === '' || !Number.isFinite(Number(meta.budgetCap))
+          ? null : Math.max(0, Number(meta.budgetCap)),
         routeStops
       },
       days,
@@ -188,7 +190,7 @@
       let m;
       if ((m = /^#\s*(.+)$/.exec(line))) { title = m[1].trim(); return; }
       if ((m = /^(?:budget(?:\s*cap)?|cap)\s*[:=]?\s*[¥$€£]?\s*([\d,]+)$/i.exec(line))) {
-        budgetCap = Number(m[1].replace(/,/g, '')) || null;
+        budgetCap = Number(m[1].replace(/,/g, '')); // keep 0 as a real cap
         return;
       }
       if ((m = /^(\d{4}-\d{2}-\d{2})(?:\s*[—–\-:]\s*(.+))?$/.exec(line))) {
@@ -319,7 +321,28 @@
     return normalizeTrip(JSON.parse(new TextDecoder().decode(raw)));
   }
 
-  const api = { normalizeTrip, parsePlainTextPlan, encodeShare, decodeShare, insertItemSorted, resortDayItems, parseMins };
+  /* Map a continuous day position (e.g. 4.5 = halfway through day 5) to the
+     bottom route bar's x percentage, interpolating between city stops.
+     After the last stop it eases toward 94% by the final day. */
+  function routeProgressX(stops, dayFloat, totalDays){
+    const list = asArray(stops).filter(x => isObj(x) && Number.isFinite(Number(x.x)));
+    if (!list.length) return 6;
+    const d = Math.max(0, Math.min(Math.max(0, (totalDays || 1) - 1), Number(dayFloat) || 0));
+    if (d <= list[0].dayIndex) return list[0].x;
+    for (let i = 1; i < list.length; i++) {
+      if (d <= list[i].dayIndex) {
+        const prev = list[i - 1], cur = list[i];
+        const span = Math.max(1, cur.dayIndex - prev.dayIndex);
+        return prev.x + (cur.x - prev.x) * ((d - prev.dayIndex) / span);
+      }
+    }
+    const last = list[list.length - 1];
+    const endDay = Math.max(last.dayIndex, (totalDays || 1) - 1);
+    if (endDay === last.dayIndex) return last.x;
+    return last.x + (94 - last.x) * ((d - last.dayIndex) / (endDay - last.dayIndex));
+  }
+
+  const api = { normalizeTrip, parsePlainTextPlan, encodeShare, decodeShare, insertItemSorted, resortDayItems, parseMins, routeProgressX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PACKTUAL_TRIP = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

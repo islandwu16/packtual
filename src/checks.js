@@ -45,6 +45,22 @@
     const h = Math.floor(min / 60), m = min % 60;
     return h + 'h' + (m ? ' ' + m + 'm' : '');
   }
+  /* Put a day's timed items on one timeline in listed order. A backward
+     jump of more than 12h means the plan crosses midnight (23:30 -> 00:30
+     is one hour, not twenty-three), so later items roll into the next day. */
+  function timeline(items){
+    const out = [];
+    let offset = 0, prev = null;
+    (items || []).forEach(it => {
+      const m = parseMins(it.time);
+      if (m === null) return;
+      if (prev !== null && m + offset < prev - 720) offset += 1440;
+      const abs = m + offset;
+      out.push({ ...it, m, abs });
+      prev = abs;
+    });
+    return out;
+  }
 
   function runPlanChecks(trip){
     const rows = [];
@@ -58,13 +74,12 @@
     const overloaded = [];
     let longest = null;
     days.forEach((day, di) => {
-      const timed = (day.items || [])
-        .map(it => ({ m: parseMins(it.time), time: it.time }))
-        .filter(x => x.m !== null)
-        .sort((a, b) => a.m - b.m);
+      const timed = timeline(day.items);
       if (timed.length < 2) return;
-      const span = timed[timed.length - 1].m - timed[0].m;
-      const rec = { dayIndex: di, date: fmtShortDate(day.date), span, from: timed[0].time, to: timed[timed.length - 1].time };
+      const first = timed.reduce((a, b) => (b.abs < a.abs ? b : a));
+      const last = timed.reduce((a, b) => (b.abs > a.abs ? b : a));
+      const span = last.abs - first.abs;
+      const rec = { dayIndex: di, date: fmtShortDate(day.date), span, from: first.time, to: last.time + (last.abs >= 1440 ? ' (+1d)' : '') };
       if (!longest || span > longest.span) longest = rec;
       if (span > maxSpan) overloaded.push(rec);
     });
@@ -85,27 +100,45 @@
         { tab: 'itinerary', dayIndex: 0 });
     }
 
-    // 2. Missing transport legs: verify flights & overnight buses in itinerary exist in Transport
-    const missingLegs = [];
+    // 2. Missing transport legs: match flights & overnight buses to Transport
+    // legs by count per date and mode — two flights in one day need two legs.
+    // Legs without a date form a shared pool that can cover any date.
+    const required = []; // {dayIndex, dateISO, date, kind, mode}
     days.forEach((day, di) => {
       (day.items || []).forEach(it => {
-        const isFlight = it.type === 'flight' || /\bflight\b/i.test(it.text);
-        const isNightBus = it.type === 'night_bus' || /\bnight bus\b/i.test(it.text);
-        if (isFlight) {
-          const has = legs.some(l => l.mode === 'flight' && (!l.dayDate || l.dayDate === day.date));
-          if (!has) missingLegs.push({ dayIndex: di, date: fmtShortDate(day.date), kind: 'flight', text: it.text });
+        if (it.type === 'flight' || /\bflight\b/i.test(it.text)) {
+          required.push({ dayIndex: di, dateISO: day.date || '', date: fmtShortDate(day.date), kind: 'flight', mode: 'flight' });
         }
-        if (isNightBus && !/arrives/i.test(it.text)) {
-          const has = legs.some(l => l.mode === 'night_bus' && (!l.dayDate || l.dayDate === day.date));
-          if (!has) missingLegs.push({ dayIndex: di, date: fmtShortDate(day.date), kind: 'night bus', text: it.text });
+        if ((it.type === 'night_bus' || /\bnight bus\b/i.test(it.text)) && !/arrives/i.test(it.text)) {
+          required.push({ dayIndex: di, dateISO: day.date || '', date: fmtShortDate(day.date), kind: 'night bus', mode: 'night_bus' });
         }
       });
     });
+    const legPool = legs.map(l => ({ mode: l.mode, dayDate: l.dayDate || '', used: false }));
+    const missingLegs = [];
+    // Pass 1: dated legs cover same-date requirements.
+    const unmatched = required.filter(req => {
+      const leg = legPool.find(l => !l.used && l.mode === req.mode && l.dayDate && l.dayDate === req.dateISO);
+      if (leg) { leg.used = true; return false; }
+      return true;
+    });
+    // Pass 2: undated legs cover whatever is left.
+    unmatched.forEach(req => {
+      const leg = legPool.find(l => !l.used && l.mode === req.mode && !l.dayDate);
+      if (leg) leg.used = true;
+      else missingLegs.push(req);
+    });
     if (missingLegs.length) {
-      const dates = [...new Set(missingLegs.map(x => x.date))].join(' and ');
+      const byKey = {};
+      missingLegs.forEach(x => {
+        const k = x.date + '|' + x.kind;
+        byKey[k] = byKey[k] || { ...x, count: 0 };
+        byKey[k].count++;
+      });
+      const parts = Object.values(byKey).map(x =>
+        x.date + ' needs ' + x.count + ' more ' + x.kind + ' leg' + (x.count > 1 ? 's' : ''));
       add('warn', 'Missing leg', missingLegs.length + ' intercity leg' + (missingLegs.length > 1 ? 's' : '') + ' missing from Transport',
-        dates + ' include ' + [...new Set(missingLegs.map(x => x.kind))].join('/') +
-        ' items without a matching Transport leg. Add them so transfer and check-in buffers are tracked.',
+        parts.join('; ') + '. Each flight or overnight bus in the itinerary needs its own Transport leg so transfer and check-in buffers are tracked.',
         { tab: 'transport' });
     } else {
       add('pass', 'Missing leg', 'Every major transit item has a Transport leg',
@@ -116,24 +149,21 @@
     // 3. Tight transfers: overnight arrival -> timed entry (< 300m) OR cross-area timed hops (< 60m)
     const tight = [];
     days.forEach((day, di) => {
-      const timed = (day.items || [])
-        .map(it => ({ ...it, m: parseMins(it.time) }))
-        .filter(it => it.m !== null)
-        .sort((a, b) => a.m - b.m);
+      const timed = timeline(day.items).sort((a, b) => a.abs - b.abs);
       const arrival = timed.find(it => it.type === 'overnight_arrival' || /night bus arrives|overnight bus arrives/i.test(it.text));
       if (arrival) {
-        const nextTimed = timed.find(it => it.m > arrival.m && (it.type === 'timed_entry' || /timed|museum|entry/i.test(it.text)));
-        if (nextTimed && (nextTimed.m - arrival.m) < 300) {
+        const nextTimed = timed.find(it => it.abs > arrival.abs && (it.type === 'timed_entry' || /timed|museum|entry/i.test(it.text)));
+        if (nextTimed && (nextTimed.abs - arrival.abs) < 300) {
           tight.push({
             dayIndex: di,
-            title: fmtShortDate(day.date) + ': timed entry ' + fmtDur(nextTimed.m - arrival.m) + ' after overnight arrival',
+            title: fmtShortDate(day.date) + ': timed entry ' + fmtDur(nextTimed.abs - arrival.abs) + ' after overnight arrival',
             detail: arrival.time + ' arrival → ' + nextTimed.time + ' (' + nextTimed.text + '). Under 5h buffer for luggage drop, rest, and cross-city transit — leave early with zero slack for delays.'
           });
         }
       }
       for (let i = 1; i < timed.length; i++) {
         const prev = timed[i - 1], cur = timed[i];
-        const gap = cur.m - prev.m;
+        const gap = cur.abs - prev.abs;
         if (prev.area && cur.area && prev.area !== cur.area && !prev.isBase && !cur.isBase && gap < 60) {
           tight.push({
             dayIndex: di,
@@ -254,17 +284,20 @@
         { tab: 'itinerary', dayIndex: verifiedCorridors.length ? verifiedCorridors[0].dayIndex : 0 });
     }
 
-    // 6. Closed weekdays: compute real calendar weekday for every venue (deduped by venue prefix)
+    // 6. Closed weekdays: check EVERY record of a venue against its own date.
+    // The same museum on Monday in the itinerary and Tuesday in Bookings must
+    // warn for Tuesday; only exact duplicates (same name + date) collapse.
     const conflicts = [];
     const checkedVenues = [];
-    const seenVenueKeys = new Set();
+    const seenRecords = new Set();
     const checkVenue = (name, isoDate, closedDays, target) => {
       if (!isValidISO(isoDate) || !Array.isArray(closedDays) || !closedDays.length) return;
-      const key = name.split(',')[0].trim().toLowerCase().slice(0, 18);
-      if (seenVenueKeys.has(key)) return;
-      seenVenueKeys.add(key);
+      const key = name.trim().toLowerCase() + '|' + isoDate + '|' + closedDays.slice().sort().join(',');
+      if (seenRecords.has(key)) return;
+      seenRecords.add(key);
       const wd = parseISO(isoDate).getDay();
-      checkedVenues.push(name + ' (' + WEEKDAYS[wd] + ')');
+      const label = name + ' (' + WEEKDAYS[wd] + ')';
+      if (!checkedVenues.includes(label)) checkedVenues.push(label);
       if (closedDays.includes(wd)) {
         conflicts.push({
           text: name + ' is closed on ' + closedDays.map(d => WEEKDAYS_FULL[d]).join('/') + ' — scheduled on ' + fmtShortDate(isoDate),
@@ -299,15 +332,17 @@
     const cur = (trip.meta && trip.meta.currency) || '¥';
     const items = (trip.budget && trip.budget.items) || [];
     const sum = items.reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
-    const cap = trip.meta && trip.meta.budgetCap ? Number(trip.meta.budgetCap) : null;
-    if (cap && sum > cap) {
+    // A cap of 0 is a real cap (spend nothing); only null/undefined means unset.
+    const rawCap = trip.meta ? trip.meta.budgetCap : null;
+    const cap = rawCap == null || rawCap === '' || !Number.isFinite(Number(rawCap)) ? null : Number(rawCap);
+    if (cap !== null && sum > cap) {
       add('warn', 'Budget', 'Over budget cap by ' + cur + (sum - cap).toLocaleString('en-US'),
         'Itemized total ' + cur + sum.toLocaleString('en-US') + ' exceeds your ' + cur + cap.toLocaleString('en-US') + ' cap.',
         { tab: 'budget' });
     } else {
       add('pass', 'Budget', 'Budget settles to ' + cur + sum.toLocaleString('en-US'),
         items.map(x => cur + (Number(x.amount) || 0).toLocaleString('en-US')).join(' + ') +
-        ' = ' + cur + sum.toLocaleString('en-US') + (cap ? ' (within ' + cur + cap.toLocaleString('en-US') + ' cap).' : '. Itemized live from Budget.'),
+        ' = ' + cur + sum.toLocaleString('en-US') + (cap !== null ? ' (within ' + cur + cap.toLocaleString('en-US') + ' cap).' : '. Itemized live from Budget.'),
         { tab: 'budget' });
     }
 
