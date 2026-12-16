@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { PRESETS } = require('../src/data.js');
 const { parseMins, isValidISO, runPlanChecks } = require('../src/checks.js');
-const { normalizeTrip, parsePlainTextPlan, encodeShare, decodeShare, insertItemSorted, resortDayItems } = require('../src/trip.js');
+const { normalizeTrip, parsePlainTextPlan, encodeShare, decodeShare, insertItemSorted, resortDayItems, routeProgressX } = require('../src/trip.js');
 
 // 1. Time parser validation
 assert.equal(parseMins('00:00'), 0);
@@ -109,5 +109,89 @@ assert.equal(runPlanChecks(restored).filter(r => r.level === 'warn').length, 3);
 assert.ok(payload.length < JSON.stringify(PRESETS.japan).length, 'share payload should compress');
 await assert.rejects(() => decodeShare('z.not-valid-base64!!!'));
 await assert.rejects(() => decodeShare('garbage'));
+
+// 11. Round-3 audit case A: same venue on two dates — every record is checked.
+// Itinerary puts Ghibli on Monday (open), Bookings puts it on Tuesday (closed).
+const twoDates = normalizeTrip({
+  meta: { title: 'Two dates' },
+  days: [
+    { date: '2027-01-25', title: 'Mon', items: [{ time: '11:00', text: 'Ghibli Museum entry', type: 'timed_entry', closedWeekdays: [2] }] },
+    { date: '2027-01-26', title: 'Tue', items: [{ time: '10:00', text: 'Asakusa walk' }] }
+  ],
+  bookings: [{ kind: 'activity', name: 'Ghibli Museum, Mitaka', date: '2027-01-26', time: '11:00', closedWeekdays: [2] }]
+});
+const twoDatesClosed = runPlanChecks(twoDates).find(r => r.tag === 'Closed days');
+assert.equal(twoDatesClosed.level, 'warn', 'Tuesday booking must warn even though Monday itinerary record passed');
+assert.ok(twoDatesClosed.detail.includes('Jan 26'));
+
+// 12. Round-3 audit case B: budget cap of 0 is a real cap, null means unset.
+const capZero = normalizeTrip({
+  meta: { title: 'Cap zero', budgetCap: 0 },
+  days: [{ date: '2027-03-01', items: [{ time: '09:00', text: 'Walk' }] }],
+  budget: { items: [{ label: 'Everything', amount: 70700 }] }
+});
+assert.equal(capZero.meta.budgetCap, 0, 'normalizeTrip must keep cap 0');
+assert.equal(runPlanChecks(capZero).find(r => r.tag === 'Budget').level, 'warn');
+const capUnset = normalizeTrip({
+  meta: { title: 'No cap', budgetCap: null },
+  days: [{ date: '2027-03-01', items: [{ time: '09:00', text: 'Walk' }] }],
+  budget: { items: [{ label: 'Everything', amount: 70700 }] }
+});
+assert.equal(capUnset.meta.budgetCap, null);
+assert.equal(runPlanChecks(capUnset).find(r => r.tag === 'Budget').level, 'pass');
+assert.equal(parsePlainTextPlan('2027-03-01\n09:00 Walk\nBudget cap: 0').trip.meta.budgetCap, 0);
+
+// 13. Round-3 audit case C: two flights in one day need two Flight legs.
+const twoFlights = normalizeTrip({
+  meta: { title: 'Two flights' },
+  days: [{ date: '2027-03-01', items: [
+    { time: '08:00', text: 'Flight to Osaka', type: 'flight' },
+    { time: '18:00', text: 'Flight to Sapporo', type: 'flight' }
+  ] }],
+  legs: [{ dayDate: '2027-03-01', mode: 'flight', title: 'Tokyo → Osaka', origin: 'Tokyo', destination: 'Osaka' }]
+});
+const twoFlightsCheck = runPlanChecks(twoFlights).find(r => r.tag === 'Missing leg');
+assert.equal(twoFlightsCheck.level, 'warn', 'one leg must not cover two flights');
+assert.ok(twoFlightsCheck.detail.includes('needs 1 more flight leg'));
+twoFlights.legs.push({ dayDate: '2027-03-01', mode: 'flight', title: 'Osaka → Sapporo', origin: 'Osaka', destination: 'Sapporo' });
+assert.equal(runPlanChecks(twoFlights).find(r => r.tag === 'Missing leg').level, 'pass');
+
+// 14. Round-3 audit case D: cross-midnight span is 1h, not 23h.
+const nightOwl = normalizeTrip({
+  meta: { title: 'Night owl' },
+  days: [{ date: '2027-03-01', items: [
+    { time: '23:30', text: 'Late ramen' },
+    { time: '00:30', text: 'Night bus departs', type: 'night_bus' }
+  ] }],
+  legs: [{ dayDate: '2027-03-01', mode: 'night_bus', title: 'Night bus', origin: 'A', destination: 'B' }]
+});
+const nightLoad = runPlanChecks(nightOwl).find(r => r.tag === 'Day load' || r.tag === 'Overloaded day');
+assert.equal(nightLoad.level, 'pass');
+assert.ok(nightLoad.detail.includes('Longest timed span is 1h'), 'span was: ' + nightLoad.detail);
+// ...while a genuinely overloaded cross-midnight day still warns.
+const marathon = normalizeTrip({
+  meta: { title: 'Marathon' },
+  days: [{ date: '2027-03-01', items: [
+    { time: '08:00', text: 'Start' },
+    { time: '23:30', text: 'Late show' },
+    { time: '01:30', text: 'After-party' }
+  ] }]
+});
+const marathonLoad = runPlanChecks(marathon).find(r => r.tag === 'Overloaded day');
+assert.equal(marathonLoad.level, 'warn');
+assert.ok(marathonLoad.title.includes('17h 30m'), 'title was: ' + marathonLoad.title);
+
+// 15. Route-bar DRIFT position: continuous day -> interpolated city x
+const stops = PRESETS.japan.meta.routeStops; // SAPPORO 6@0, OSAKA 38@3, KYOTO 62@6, TOKYO 94@8
+assert.equal(routeProgressX(stops, 0, 11), 6);
+assert.equal(routeProgressX(stops, 3, 11), 38);
+assert.equal(routeProgressX(stops, 4.5, 11), 50); // halfway Osaka -> Kyoto
+assert.equal(routeProgressX(stops, 6, 11), 62);
+assert.equal(routeProgressX(stops, 8, 11), 94);
+assert.equal(routeProgressX(stops, 10, 11), 94);
+assert.ok(routeProgressX(stops, 1.5, 11) > 6 && routeProgressX(stops, 1.5, 11) < 38);
+assert.equal(routeProgressX([], 5, 11), 6);
+assert.equal(routeProgressX(stops, -3, 11), 6);
+assert.equal(routeProgressX(stops, 99, 11), 94);
 
 console.log('All Plan Checks unit tests passed!');

@@ -110,6 +110,78 @@ async function main() {
     }
   }
 
+  // --- Round-3: focus survives re-render while editing ---
+  const timeInput = d4.querySelector('[data-act="edit-item-time"][data-d="0"][data-i="0"]');
+  timeInput.focus();
+  timeInput.value = '10:45';
+  timeInput.dispatchEvent(new w4.Event('change', { bubbles: true }));
+  ok('focus restored to edited time field after re-render',
+    d4.activeElement && d4.activeElement.dataset.act === 'edit-item-time' &&
+    d4.activeElement.dataset.d === '0' && d4.activeElement.value === '10:45');
+
+  // Invalid time is flagged, not silently turned into Flex
+  const badInput = d4.querySelector('[data-act="edit-item-time"][data-d="0"][data-i="0"]');
+  badInput.focus();
+  badInput.value = '14.30';
+  badInput.dispatchEvent(new w4.Event('change', { bubbles: true }));
+  ok('invalid time 14.30 flagged with toast',
+    badInput.classList.contains('invalid') && /valid time/.test(d4.getElementById('toast').textContent));
+
+  // Tabs: arrow-key navigation + roving tabindex
+  const tabItin = d4.getElementById('tab-itinerary');
+  tabItin.focus();
+  tabItin.dispatchEvent(new w4.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  ok('ArrowRight moves to Transport tab',
+    d4.getElementById('panel-transport').classList.contains('on') &&
+    d4.activeElement.id === 'tab-transport' && tabItin.tabIndex === -1 &&
+    d4.getElementById('tab-transport').getAttribute('aria-controls') === 'panel-transport');
+  d4.getElementById('tab-transport').dispatchEvent(
+    new w4.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+  ok('ArrowLeft returns to Itinerary', d4.getElementById('panel-itinerary').classList.contains('on'));
+
+  // Modal: autofocus, Esc close, focus returns to trigger
+  d4.getElementById('menuBtn').click();
+  ok('menu modal autofocuses close button',
+    d4.getElementById('menuModal').classList.contains('on') &&
+    d4.activeElement.id === 'menuClose');
+  d4.dispatchEvent(new w4.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  ok('Esc closes modal and returns focus',
+    !d4.getElementById('menuModal').classList.contains('on') &&
+    d4.activeElement.id === 'menuBtn');
+
+  // Reset asks first and can be undone
+  w4.confirm = () => true;
+  const legsBefore = d4.querySelectorAll('.leg[data-leg]').length;
+  d4.getElementById('resetBtnInline').click();
+  ok('reset shows undo banner', d4.getElementById('undoBanner').style.display === 'flex');
+  d4.getElementById('undoBtn').click();
+  ok('undo restores pre-reset trip',
+    d4.getElementById('undoBanner').style.display === 'none' &&
+    d4.querySelectorAll('.leg[data-leg]').length === legsBefore);
+
+  // DRIFT route marker follows scroll position across city segments
+  const dayEls = [...d4.querySelectorAll('#panel-itinerary .day')];
+  const anchor = w4.innerHeight * 0.38;
+  function mockScrollToDay(idx, frac) {
+    dayEls.forEach((el, i) => {
+      const top = anchor - frac * 400 + (i - idx) * 420;
+      el.getBoundingClientRect = () => ({ top, bottom: top + 400, height: 400, left: 0, right: 400, width: 400 });
+    });
+    w4.dispatchEvent(new w4.Event('scroll'));
+  }
+  mockScrollToDay(0, 0);
+  await tick(); await tick();
+  const xSapporo = parseFloat(d4.getElementById('routeMarkerImg').style.left);
+  mockScrollToDay(6, 0);
+  await tick(); await tick();
+  const xKyoto = parseFloat(d4.getElementById('routeMarkerImg').style.left);
+  mockScrollToDay(4, 0.5);
+  await tick(); await tick();
+  const xMid = parseFloat(d4.getElementById('routeMarkerImg').style.left);
+  console.log('     DRIFT x: Sapporo', xSapporo, 'mid', xMid, 'Kyoto', xKyoto);
+  ok('DRIFT moves with scroll (Sapporo 6 -> mid 50 -> Kyoto 62)',
+    Math.abs(xSapporo - 6) < 0.6 && Math.abs(xMid - 50) < 0.6 && Math.abs(xKyoto - 62) < 0.6);
+
   console.log(failures ? failures + ' FAILURES' : 'All interaction tests passed!');
   process.exitCode = failures ? 1 : 0;
 }
