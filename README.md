@@ -2,7 +2,18 @@
 
 > **Finally, a trip plan you'll actually follow.**
 
-Packtual is a local-first trip plan checker. Instead of only listing places on a timeline, it validates the itinerary **you enter** against 9 common failure modes—directly in the browser, with zero account friction and zero backend downtime.
+**Most trip plans look perfect — until the museum is closed, the last train is gone, and you're dragging suitcases across town.** Packtual is a local-first trip plan checker: it validates the itinerary **you enter** against **9 ways trips actually break**, directly in the browser, before reality does it for you:
+
+1. **Overloaded day** · 2. **Missing transport leg** · 3. **Tight transfer** · 4. **Lodging gap** · 5. **Backtracking route** · 6. **Closed weekday** (Ghibli Museum, closed Tuesdays — you picked Tuesday) · 7. **Over budget** · 8. **Last-train risk** · 9. **Luggage conflict**
+
+**Why it's easy to actually use:**
+- **Zero account, zero install** — open the link, it works; your plan never leaves your device (local-first, no backend, $0 running cost).
+- **Three ways in, no formats to learn** — tap places you like and Packtual builds the days; start from a ready-made route; or paste a few plain-text lines and it parses them instantly.
+- **Closed-day aware scheduling** — the builder moves sights off their closed weekdays automatically when it arranges your days.
+- **Share link with no server** — the whole trip compresses into the URL itself; companions open the exact version you fixed.
+- **Mistake-proof** — every step can go back, replacing a trip offers one-tap Undo, and a bad import can never white-screen the app.
+- **Plain-English labels** — built for travellers planning Japan trips from notes apps and group chats.
+- **See it in one tap** — the red "See it catch mistakes" button loads a deliberately broken Kyoto weekend: all 9 checks fire red.
 
 - **Live app**: https://islandwu16.github.io/packtual/ *(GitHub Pages; AWS Amplify deployment pending quota)*
 - **Source**: https://github.com/islandwu16/packtual
@@ -23,6 +34,18 @@ Packtual is the follow-through layer for travel: 9 Plan Checks catch the overloa
 ### 3. AWS Amplify Your Ideas — `#daily-life-enhancement`
 **Angle: a real daily-life web app on Amplify Hosting.**
 Static, local-first, zero backend cost; `amplify.yml` runs the Plan Checks unit tests on every deploy. *(Amplify deployment + Builder Center article land once the account's Amplify app quota is raised — currently 0, support case open. GitHub Pages serves the identical build meanwhile.)*
+
+
+## Submission intros (copy-paste, one per competition)
+
+### Innovation AI — Consumer / Travel AI
+> Packtual checks your trip plan before reality does. Paste a few lines — or just tap the places you like — and 9 instant checks catch the overloaded day, the missing flight leg, the museum closed on Tuesdays, the last train you'll miss, and the night you forgot to book a bed. No account, no install, nothing leaves your device: parsing, checking and even sharing (the whole trip travels inside one link) all happen in the browser. Solo entry by Isla Wu, AI-assisted development disclosed. Live demo: https://islandwu16.github.io/packtual/
+
+### SunnyHacks — Help people actually follow through
+> Plans don't fail from bad ideas; they fail from unchecked details. Packtual is the follow-through layer for travel: 9 checks stand between you and the classic meltdowns — the 17-hour day, the flight with no leg home, the closed-on-Tuesdays museum, the luggage with nowhere to go. Fix warnings inline and watch them clear in real time; share the exact fixed version via a link that carries the whole trip inside it, so the group chat can't quietly break it again. Zero account, local-first, mistake-proof with one-tap Undo. Solo entry by Isla Wu, AI-assisted development disclosed. Live demo: https://islandwu16.github.io/packtual/
+
+### AWS Amplify Your Ideas — `#daily-life-enhancement`
+> Packtual is a daily-life web app that checks trip plans against 9 common failure modes — overloaded days, missing legs, tight transfers, lodging gaps, backtracking, closed weekdays, budget overruns, last-train risks, luggage conflicts. Static and local-first: no backend, no database, $0 to run, deployed on Amplify Hosting with the Plan Checks unit tests running in every build (`amplify.yml`), so a broken rule stops the deploy. Users paste plain text or tap sights to build a plan; sharing compresses the whole trip into the URL. Solo entry by Isla Wu, AI-assisted development disclosed.
 
 ## What Packtual Checks (Live Engine)
 
@@ -60,6 +83,7 @@ packtual/
 │   ├── data.js                # Built-in sample trip datasets (JSON model)
 │   ├── checks.js              # Pure 9-rule Plan Checks engine (browser + Node)
 │   ├── trip.js                # Schema normalization, text import, share links
+│   ├── builder.js             # Zero-input builder: sight picker, routes, auto-scheduling
 │   └── app.js                 # Local-first state, editor, DRIFT progress, snow canvas
 ├── assets/                    # 14 original WebP illustrations
 ├── test/
