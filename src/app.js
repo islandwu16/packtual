@@ -296,6 +296,8 @@
             ? '<span class="item-edit"><input class="item-text-input" data-act="edit-item-text" data-d="' + di + '" data-i="' + ii + '" value="' + esc(it.text) + '" aria-label="Activity description">' +
               '<input class="item-area-input" data-act="edit-item-area" data-d="' + di + '" data-i="' + ii + '" value="' + esc(it.area || '') + '" placeholder="Area (for backtracking check)" aria-label="Area"></span>'
             : '<span class="item-text">' + esc(it.text) + closedNote + '</span>') +
+          '<span class="move-btns"><button data-act="move-item-up" data-d="' + di + '" data-i="' + ii + '" type="button" aria-label="Move up" title="Move up">&#9650;</button>' +
+          '<button data-act="move-item-down" data-d="' + di + '" data-i="' + ii + '" type="button" aria-label="Move down" title="Move down">&#9660;</button></span>' +
           '<button class="mini-btn del edit-only" data-act="del-item" data-d="' + di + '" data-i="' + ii + '" type="button" title="Remove">&times;</button>' +
           '</li>';
       }).join('');
@@ -564,6 +566,7 @@
   /* Modals: autofocus, focus trap, Esc, focus return, background inert */
   const mapModal = document.getElementById('mapModal');
   const menuModal = document.getElementById('menuModal');
+  const builderModal = document.getElementById('builderModal');
   let modalReturnFocus = null;
   function openModal(modal, trigger){
     modalReturnFocus = trigger || document.activeElement;
@@ -603,9 +606,11 @@
     openModal(mapModal, trigger);
   }
   function closeModals(){
-    const wasOpen = mapModal.classList.contains('on') || menuModal.classList.contains('on');
+    const wasOpen = mapModal.classList.contains('on') || menuModal.classList.contains('on') ||
+      (builderModal && builderModal.classList.contains('on'));
     mapModal.classList.remove('on');
     menuModal.classList.remove('on');
+    if (builderModal) builderModal.classList.remove('on');
     document.body.style.overflow = '';
     document.getElementById('mapFrame').src = '';
     ['.phone', '#routeBottom', '#checksFab'].forEach(sel => {
@@ -619,9 +624,11 @@
   document.getElementById('menuClose').addEventListener('click', closeModals);
   mapModal.addEventListener('click', e => { if (e.target === mapModal) closeModals(); });
   menuModal.addEventListener('click', e => { if (e.target === menuModal) closeModals(); });
+  if (builderModal) builderModal.addEventListener('click', e => { if (e.target === builderModal) closeModals(); });
   document.addEventListener('keydown', e => {
     const open = mapModal.classList.contains('on') ? mapModal
-      : menuModal.classList.contains('on') ? menuModal : null;
+      : menuModal.classList.contains('on') ? menuModal
+      : builderModal && builderModal.classList.contains('on') ? builderModal : null;
     if (!open) return;
     if (e.key === 'Escape') { closeModals(); return; }
     if (e.key !== 'Tab') return;
@@ -654,6 +661,15 @@
       guideCard.style.display = 'none';
       try { localStorage.setItem('packtual_guide_dismissed', '1'); } catch (e) {}
     });
+    const skipBtn = document.getElementById('guideSkipBtn');
+    if (skipBtn) skipBtn.addEventListener('click', () => {
+      guideCard.style.display = 'none';
+      try {
+        localStorage.setItem('packtual_guide_dismissed', '1');
+        localStorage.setItem('packtual_expert', '1');
+      } catch (e) {}
+      showToast('Guide off. Builder opens in all-at-once mode; paste and routes stay one tap away in the menu.');
+    });
     document.getElementById('guidePasteBtn').addEventListener('click', () => {
       document.getElementById('jsonBox').value = JSON.stringify(state, null, 2);
       openModal(menuModal, document.getElementById('guidePasteBtn'));
@@ -661,6 +677,134 @@
       if (box) { box.scrollIntoView({ block: 'center' }); box.focus(); }
     });
   }
+
+  /* Zero-input builder: pick places or a ready route -> checked plan */
+  (function(){
+    const B = window.PACKTUAL_BUILDER;
+    if (!B || !builderModal) return;
+    const picked = new Set();
+    const poisEl = document.getElementById('builderPois');
+    const countEl = document.getElementById('builderCount');
+    const in30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    document.getElementById('builderStart').value = in30;
+    document.getElementById('builderRouteStart').value = in30;
+    poisEl.innerHTML = B.CITIES.map(c =>
+      '<div class="poi-city">' + esc(c.name) + '</div><div class="poi-grid">' +
+      B.POIS.filter(p => p.city === c.id).map(p =>
+        '<button class="poi-chip" type="button" data-poi="' + p.id + '" aria-pressed="false">' +
+        esc(p.name) + '<small>' + esc(p.tag) + ' · ~' + p.hours + 'h' +
+        (p.closed ? ' · closed ' + p.closed.map(w => WEEKDAYS[w]).join('/') : '') +
+        '</small></button>').join('') + '</div>').join('');
+    function syncCount(){
+      countEl.textContent = picked.size + ' place' + (picked.size === 1 ? '' : 's') + ' picked' +
+        (picked.size ? ' — about ' + Math.max(1, Math.round(picked.size / 3)) + ' day(s) of sightseeing' : '');
+    }
+    poisEl.addEventListener('click', e => {
+      const chip = e.target.closest('[data-poi]');
+      if (!chip) return;
+      const id = chip.dataset.poi;
+      if (picked.has(id)) picked.delete(id); else picked.add(id);
+      chip.classList.toggle('on', picked.has(id));
+      chip.setAttribute('aria-pressed', picked.has(id) ? 'true' : 'false');
+      syncCount();
+    });
+    document.getElementById('builderRoutes').innerHTML = B.ROUTES.map(r =>
+      '<button class="preset-btn" type="button" data-route="' + r.id + '"><b>' + esc(r.name) +
+      '</b><span>' + esc(r.blurb) + '</span></button>').join('');
+    function showPane(route){
+      document.getElementById('builderPickPane').style.display = route ? 'none' : '';
+      document.getElementById('builderRoutePane').style.display = route ? '' : 'none';
+      document.getElementById('builderTabPick').classList.toggle('on', !route);
+      document.getElementById('builderTabRoute').classList.toggle('on', route);
+    }
+    document.getElementById('builderTabPick').addEventListener('click', () => showPane(false));
+    document.getElementById('builderTabRoute').addEventListener('click', () => showPane(true));
+    document.getElementById('builderClose').addEventListener('click', closeModals);
+    function finish(trip, label){
+      if (!applyTrip(trip, { undoLabel: label })) { showToast('Could not build that plan — try fewer places.'); return; }
+      closeModals();
+      setEditMode(true);
+      switchTab('itinerary', false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('Plan built and checked — edit anything, checks update live.');
+    }
+    /* Novice wizard (default) vs expert all-at-once (remembered per device).
+       Every step can go back; closing keeps picks; building is undoable. */
+    let wizardStep = 1;
+    let expert = false;
+    try { expert = localStorage.getItem('packtual_expert') === '1'; } catch (e) {}
+    function renderWizard(){
+      const showAll = expert;
+      document.getElementById('wizardSteps').style.display = showAll ? 'none' : 'flex';
+      [1, 2, 3].forEach(n => {
+        document.getElementById('wizardStep' + n).style.display =
+          (showAll || wizardStep === n) ? '' : 'none';
+      });
+      document.querySelectorAll('#wizardSteps span').forEach(s =>
+        s.classList.toggle('on', +s.dataset.step === wizardStep));
+      document.getElementById('wizardBackBtn').style.visibility =
+        (!showAll && wizardStep > 1) ? 'visible' : 'hidden';
+      document.getElementById('wizardNextBtn').style.display =
+        (!showAll && wizardStep < 3) ? '' : 'none';
+      document.getElementById('builderBuildBtn').style.display =
+        (showAll || wizardStep === 3) ? '' : 'none';
+      const days = Number(document.getElementById('builderDays').value) || 3;
+      document.getElementById('wizardDaysHint').textContent = picked.size
+        ? picked.size + ' places over ' + days + ' days — about ' +
+          Math.max(1, Math.round(picked.size / days)) + ' sights a day. Relaxed is fine; you can add more later.'
+        : '';
+      const names = [...picked].map(id => (B.poiById(id) || {}).name).filter(Boolean);
+      document.getElementById('wizardSummary').innerHTML =
+        '<b>' + days + ' days</b> from <b>' + esc(document.getElementById('builderStart').value || in30) +
+        '</b><br>' + (names.length ? esc(names.join(' · ')) : 'No places picked yet — go back and tap a few.') +
+        '<br>We arrange same-city places together, dodge closed days, and run all 9 Plan Checks.';
+    }
+    document.getElementById('wizardNextBtn').addEventListener('click', () => {
+      if (wizardStep === 1 && !picked.size) { showToast('Tap at least one place you like — you can change your mind any time.'); return; }
+      wizardStep = Math.min(3, wizardStep + 1);
+      renderWizard();
+    });
+    document.getElementById('wizardBackBtn').addEventListener('click', () => {
+      wizardStep = Math.max(1, wizardStep - 1);
+      renderWizard();
+    });
+    document.getElementById('builderDays').addEventListener('change', renderWizard);
+    document.getElementById('builderStart').addEventListener('change', renderWizard);
+    document.getElementById('builderExpertBtn').addEventListener('click', () => {
+      expert = true;
+      try { localStorage.setItem('packtual_expert', '1'); } catch (e) {}
+      renderWizard();
+      showToast('All-at-once mode on. The step-by-step guide is off for this device.');
+    });
+    const _syncCount = syncCount;
+    syncCount = function(){ _syncCount(); renderWizard(); };
+    renderWizard();
+
+    document.getElementById('builderBuildBtn').addEventListener('click', () => {
+      if (!picked.size) { showToast('Tap a few places you like first.'); wizardStep = 1; renderWizard(); return; }
+      finish(B.buildTrip({
+        picks: [...picked],
+        days: Number(document.getElementById('builderDays').value) || 3,
+        startDate: document.getElementById('builderStart').value || in30,
+        title: 'My Japan Trip'
+      }), 'Trip replaced by picked-places plan.');
+    });
+    document.getElementById('builderRoutes').addEventListener('click', e => {
+      const btn = e.target.closest('[data-route]');
+      if (!btn) return;
+      const r = B.ROUTES.find(x => x.id === btn.dataset.route);
+      finish(B.buildTrip({
+        picks: r.picks, days: r.days,
+        startDate: document.getElementById('builderRouteStart').value || in30,
+        title: r.name.split(' · ')[0]
+      }), 'Trip replaced by ' + r.name + '.');
+    });
+    const pickBtn = document.getElementById('guidePickBtn');
+    const routeBtn = document.getElementById('guideRouteBtn');
+    if (pickBtn) pickBtn.addEventListener('click', () => { showPane(false); openModal(builderModal, pickBtn); });
+    if (routeBtn) routeBtn.addEventListener('click', () => { showPane(true); openModal(builderModal, routeBtn); });
+    syncCount();
+  })();
   document.getElementById('menuToggleEdit').addEventListener('click', () => {
     closeModals();
     setEditMode(!editMode);
@@ -753,6 +897,15 @@
     if (act === 'del-item') {
       state.days[+actEl.dataset.d].items.splice(+actEl.dataset.i, 1);
       saveState(); renderAll();
+    } else if (act === 'move-item-up' || act === 'move-item-down') {
+      const items = state.days[+actEl.dataset.d].items;
+      const i = +actEl.dataset.i, j = act === 'move-item-up' ? i - 1 : i + 1;
+      if (j >= 0 && j < items.length) {
+        // swap slots and times so the day stays chronological
+        const t = items[i].time; items[i].time = items[j].time; items[j].time = t;
+        const tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+        saveState(); renderAll();
+      }
     } else if (act === 'del-leg') {
       state.legs.splice(+actEl.dataset.i, 1);
       saveState(); renderAll();
