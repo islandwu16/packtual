@@ -25,9 +25,19 @@
 
 <div class="phone">
   <div class="topbar">
-    <button class="circle" id="menuBtn" type="button" aria-label="Menu: trips and plan tools" title="Menu — switch trip, import/export"><span class="circle-ico" aria-hidden="true">&#9776;</span><span class="circle-cap">Menu</span></button>
-    <a class="circle" id="topMapLink" href="https://www.google.com/maps/search/?api=1&query=Sapporo+Hokkaido" target="_blank" rel="noopener" aria-label="Map: open start city in Google Maps" title="Map — open start city"><span class="circle-ico" aria-hidden="true">&#128205;</span><span class="circle-cap">Map</span></a>
-    <button class="circle" id="editBtn" type="button" aria-label="Edit plan" title="Edit — change times and places, checks update live"><span class="circle-ico" aria-hidden="true">&#9998;</span><span class="circle-cap">Edit</span></button>
+    <div class="circle-wrap">
+      <button class="circle" id="menuBtn" type="button" aria-label="Menu: trips and plan tools" title="Menu — switch trip, import/export"><span class="circle-ico" aria-hidden="true">&#9776;</span></button>
+      <span class="circle-cap">Menu</span>
+    </div>
+    <div class="circle-wrap mascot-wrap">
+      <button class="circle mascot-btn" id="mascotBtn" type="button" aria-label="Say hi to Drift" title="Say hi"><img id="mascotImg" src="./assets/avatar.webp" alt="Drift the mascot"></button>
+      <span class="circle-cap">Drift</span>
+      <div class="mascot-bubble" id="mascotBubble" role="status" aria-live="polite">Ready when you are!</div>
+    </div>
+    <div class="circle-wrap">
+      <button class="circle" id="editBtn" type="button" aria-label="Edit plan" title="Edit — change times and places, checks update live"><span class="circle-ico" aria-hidden="true">&#9998;</span></button>
+      <span class="circle-cap">Edit</span>
+    </div>
   </div>
 
   <div class="cover">
