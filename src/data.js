@@ -215,7 +215,8 @@
             { time: '10:00', text: 'Arashiyama bamboo grove (west side)', area: 'Arashiyama', stopOrder: 3 },
             { time: '13:30', text: 'Back across town to Kiyomizu-dera (east side)', area: 'Higashiyama', stopOrder: 2 },
             { time: '17:00', text: 'Return west to Arashiyama for dinner', area: 'Arashiyama', stopOrder: 3 },
-            { time: '21:45', text: 'Late check-in', area: 'Kyoto Station', isBase: true }
+            { time: '21:45', text: 'Late check-in', area: 'Kyoto Station', isBase: true },
+            { time: '23:10', text: 'Cocktail bar crawl in Gion (last train?)', area: 'Gion' }
           ]
         },
         {
@@ -231,6 +232,7 @@
           date: '2027-02-03', title: 'Departure Day', region: 'tokyo',
           pose: 'pose6', mapQuery: 'Asakusa Tokyo',
           items: [
+            { time: '09:00', text: 'Check out of the hotel', area: 'Kuramae', isBase: true },
             { time: '10:00', text: 'Coffee and souvenirs', area: 'Asakusa' },
             { time: '14:00', text: 'Airport express', area: 'Narita' }
           ]

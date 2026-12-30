@@ -643,6 +643,24 @@
     document.getElementById('jsonStatus').textContent = '';
     openModal(menuModal, document.getElementById('menuBtn'));
   });
+
+  /* First-screen quick-start card: shown until dismissed (per device) */
+  const guideCard = document.getElementById('guideCard');
+  if (guideCard) {
+    let dismissed = false;
+    try { dismissed = localStorage.getItem('packtual_guide_dismissed') === '1'; } catch (e) {}
+    if (dismissed) guideCard.style.display = 'none';
+    document.getElementById('guideClose').addEventListener('click', () => {
+      guideCard.style.display = 'none';
+      try { localStorage.setItem('packtual_guide_dismissed', '1'); } catch (e) {}
+    });
+    document.getElementById('guidePasteBtn').addEventListener('click', () => {
+      document.getElementById('jsonBox').value = JSON.stringify(state, null, 2);
+      openModal(menuModal, document.getElementById('guidePasteBtn'));
+      const box = document.getElementById('pasteBox');
+      if (box) { box.scrollIntoView({ block: 'center' }); box.focus(); }
+    });
+  }
   document.getElementById('menuToggleEdit').addEventListener('click', () => {
     closeModals();
     setEditMode(!editMode);

@@ -1,4 +1,4 @@
-/* Packtual — pure, data-driven 7-rule Plan Checks engine (browser + Node) */
+/* Packtual — pure, data-driven 9-rule Plan Checks engine (browser + Node) */
 (function(root){
   const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const WEEKDAYS_FULL = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
@@ -344,6 +344,78 @@
         items.map(x => cur + (Number(x.amount) || 0).toLocaleString('en-US')).join(' + ') +
         ' = ' + cur + sum.toLocaleString('en-US') + (cap !== null ? ' (within ' + cur + cap.toLocaleString('en-US') + ' cap).' : '. Itemized live from Budget.'),
         { tab: 'budget' });
+    }
+
+    // 8. Last-train risk: a non-base activity starting at/after the late-night
+    // threshold (default 22:30, meta.lateNightMin) may strand you after the
+    // last train/bus. Transport itself (night bus, flight, arrival) and
+    // base-area items (hotel check-in, rest) are exempt — being out late is
+    // only a risk when you still have to get back.
+    const lateMin = (trip.meta && Number.isFinite(Number(trip.meta.lateNightMin)) && trip.meta.lateNightMin != null)
+      ? Number(trip.meta.lateNightMin) : 1350;
+    const lateFmt = String(Math.floor(lateMin / 60)).padStart(2, '0') + ':' + String(lateMin % 60).padStart(2, '0');
+    const lateRisks = [];
+    days.forEach((day, di) => {
+      timeline(day.items).forEach(it => {
+        if (it.isBase || it.overnightTransit) return;
+        if (it.type === 'night_bus' || it.type === 'flight' || it.type === 'overnight_arrival') return;
+        if (/\b(night bus|flight|arrives|check.?in)\b/i.test(it.text)) return;
+        // abs >= 1440 means the item rolled past midnight — definitely late.
+        if (it.abs >= lateMin) {
+          lateRisks.push({ dayIndex: di, date: fmtShortDate(day.date), time: it.time, text: it.text, area: it.area || '' });
+        }
+      });
+    });
+    if (lateRisks.length) {
+      const top = lateRisks[0];
+      add('warn', 'Last train', top.date + ': still out at ' + top.time + (top.area ? ' in ' + top.area : ''),
+        '"' + top.text + '" starts at/after ' + lateFmt + '. Check the last train/bus back to your base, or budget a taxi — ' +
+        'Packtual can\'t look up live timetables.' +
+        (lateRisks.length > 1 ? ' (+' + (lateRisks.length - 1) + ' more late night' + (lateRisks.length > 2 ? 's' : '') + ')' : ''),
+        { tab: 'itinerary', dayIndex: top.dayIndex });
+    } else {
+      add('pass', 'Last train', 'No last-train risks',
+        'No non-base activity starts at/after ' + lateFmt + ', so evenings end with time to get back.',
+        { tab: 'itinerary', dayIndex: 0 });
+    }
+
+    // 9. Luggage conflicts: (a) check out, then sightseeing with nowhere for
+    // the bags; (b) bags stored/dropped, then a flight or night bus leaves
+    // the same day with no pickup in between.
+    const luggageIssues = [];
+    days.forEach((day, di) => {
+      const items = day.items || [];
+      const idxOf = re => items.findIndex(it => re.test(it.text));
+      const checkoutIdx = idxOf(/\bcheck.?out\b/i);
+      const storeIdx = idxOf(/\b(store|drop|leave|locker)\b[^.]*\b(luggage|bags?|suitcases?)\b|\b(luggage|bags?)\b[^.]*\b(storage|locker)\b/i);
+      if (checkoutIdx >= 0 && storeIdx < 0) {
+        const after = items.slice(checkoutIdx + 1).find(it => !it.isBase && !/\b(train|bus|flight|transfer)\b/i.test(it.text));
+        if (after) {
+          luggageIssues.push({ dayIndex: di, date: fmtShortDate(day.date),
+            detail: 'checks out, then "' + after.text + '" with no luggage storage in the plan — you\'ll be dragging suitcases, or the hotel may not hold them.' });
+        }
+      }
+      if (storeIdx >= 0) {
+        const rest = items.slice(storeIdx + 1);
+        const departIdx = rest.findIndex(it => it.type === 'flight' || it.type === 'night_bus' || /\b(flight|night bus)\b/i.test(it.text));
+        if (departIdx >= 0) {
+          const pickedUp = rest.slice(0, departIdx).some(it => /\b(pick ?up|collect|retrieve|grab)\b[^.]*\b(luggage|bags?|suitcases?)\b/i.test(it.text));
+          if (!pickedUp) {
+            luggageIssues.push({ dayIndex: di, date: fmtShortDate(day.date),
+              detail: 'stores luggage, then departs ("' + rest[departIdx].text + '") with no pickup in between — bags left behind.' });
+          }
+        }
+      }
+    });
+    if (luggageIssues.length) {
+      add('warn', 'Luggage', 'Luggage conflict on ' + luggageIssues[0].date,
+        luggageIssues[0].date + ' ' + luggageIssues[0].detail +
+        (luggageIssues.length > 1 ? ' (+' + (luggageIssues.length - 1) + ' more)' : ''),
+        { tab: 'itinerary', dayIndex: luggageIssues[0].dayIndex });
+    } else {
+      add('pass', 'Luggage', 'No luggage conflicts',
+        'Every check-out day has a bag plan, and stored luggage is picked up before departing.',
+        { tab: 'itinerary', dayIndex: 0 });
     }
 
     return rows;
