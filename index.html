@@ -25,19 +25,23 @@
 
 <div class="phone">
   <div class="topbar">
-    <div class="circle-wrap">
-      <button class="circle" id="menuBtn" type="button" aria-label="Menu: trips and plan tools" title="Menu — switch trip, import/export"><span class="circle-ico" aria-hidden="true">&#9776;</span></button>
-      <span class="circle-cap">Menu</span>
-    </div>
-    <div class="circle-wrap mascot-wrap">
-      <button class="circle mascot-btn" id="mascotBtn" type="button" aria-label="Say hi to Drift" title="Say hi"><img id="mascotImg" src="./assets/avatar.webp" alt="Drift the mascot"></button>
-      <span class="circle-cap">Drift</span>
+    <button class="circle circle-text" id="menuBtn" type="button" aria-label="Menu: trips and plan tools" title="Menu — switch trip, import/export">Menu</button>
+    <div class="mascot-wrap">
+      <button class="circle mascot-btn" id="mascotBtn" type="button" aria-label="Say hi to Drift" title="Say hi">
+        <span class="mascot-stage" aria-hidden="true">
+          <span class="mascot-ring"></span>
+          <img id="mascotImg" src="./assets/avatar.webp" alt="">
+          <span class="mascot-splash">
+            <i style="--x:-46px;--y:-34px"></i><i style="--x:-30px;--y:-52px"></i>
+            <i style="--x:-8px;--y:-60px"></i><i style="--x:16px;--y:-56px"></i>
+            <i style="--x:38px;--y:-42px"></i><i style="--x:50px;--y:-20px"></i>
+            <i class="star" style="--x:-52px;--y:-12px"></i><i class="star" style="--x:30px;--y:-64px"></i>
+          </span>
+        </span>
+      </button>
       <div class="mascot-bubble" id="mascotBubble" role="status" aria-live="polite">Ready when you are!</div>
     </div>
-    <div class="circle-wrap">
-      <button class="circle" id="editBtn" type="button" aria-label="Edit plan" title="Edit — change times and places, checks update live"><span class="circle-ico" aria-hidden="true">&#9998;</span></button>
-      <span class="circle-cap">Edit</span>
-    </div>
+    <button class="circle circle-text" id="editBtn" type="button" aria-label="Edit plan" aria-pressed="false" title="Edit — change times and places, checks update live">Edit</button>
   </div>
 
   <div class="cover">
@@ -119,7 +123,7 @@
   </div>
 
   <div class="edit-banner" id="storageBanner" role="alert" style="display:none;border-style:solid;background:#fdf0ee;border-color:#d9a49a">
-    <span><b>Couldn&rsquo;t save on this device</b> (storage full or blocked). Your edits work now but may not survive a refresh &mdash; export JSON from the &#9776; menu to keep a copy.</span>
+    <span><b>Couldn&rsquo;t save on this device</b> (storage full or blocked). Your edits work now but may not survive a refresh &mdash; export JSON from Menu to keep a copy.</span>
   </div>
 
   <div class="tabs" role="tablist" aria-label="Trip sections">
