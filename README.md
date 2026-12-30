@@ -2,20 +2,31 @@
 
 > **Finally, a trip plan you'll actually follow.**
 
-Built for **AWS Amplify Your Ideas** (`#daily-life-enhancement`).
+Packtual is a local-first trip plan checker. Instead of only listing places on a timeline, it validates the itinerary **you enter** against 9 common failure modes—directly in the browser, with zero account friction and zero backend downtime.
 
-Packtual is a local-first trip plan checker. Instead of only listing places on a timeline, it validates the itinerary **you enter** against 7 common failure modes—directly in the browser, with zero account friction and zero backend downtime.
+- **Live app**: https://islandwu16.github.io/packtual/ *(GitHub Pages; AWS Amplify deployment pending quota)*
+- **Source**: https://github.com/islandwu16/packtual
+- **Demo video**: *(link added at submission)*
 
-## Live Demo & Submission Links
+## One codebase, three competition editions
 
-- **Live App (AWS Amplify Hosting)**: `https://<your-amplify-domain>.amplifyapp.com` *(update after deploying)*
-- **Demo Video (≤ 3 min)**: `<add-video-link>`
-- **AWS Builder Center Article**: `<add-article-link>`
-- **Category**: `#daily-life-enhancement`
+Packtual is a solo entry by Isla Wu, built with AI-assisted development (disclosed). The same codebase is presented to three hackathons, each with its own positioning and demo cut — the checks engine is shared, the story is tailored:
+
+### 1. Innovation AI — Consumer / Travel AI
+**Angle: AI-assisted trip planning anyone can use in 30 seconds.**
+Paste a few lines of your own plan; Packtual parses it in the browser and instantly flags what will go wrong. No account, no install, nothing leaves your device. Built for travellers who plan in notes apps and group chats, not spreadsheets.
+
+### 2. SunnyHacks — Help people actually follow through
+**Angle: plans don't fail from bad ideas, they fail from unchecked details.**
+Packtual is the follow-through layer for travel: 9 Plan Checks catch the overloaded day, the missing leg, the museum closed on Tuesdays, the last train you'll miss — before you're standing on the platform. Edit inline and watch warnings clear in real time; share the exact plan with companions via a link that carries the whole trip inside it.
+
+### 3. AWS Amplify Your Ideas — `#daily-life-enhancement`
+**Angle: a real daily-life web app on Amplify Hosting.**
+Static, local-first, zero backend cost; `amplify.yml` runs the Plan Checks unit tests on every deploy. *(Amplify deployment + Builder Center article land once the account's Amplify app quota is raised — currently 0, support case open. GitHub Pages serves the identical build meanwhile.)*
 
 ## What Packtual Checks (Live Engine)
 
-All 7 checks run in [`src/checks.js`](./src/checks.js) from one JSON trip model ([`src/data.js`](./src/data.js)) and recompute immediately as you edit:
+All 9 checks run in [`src/checks.js`](./src/checks.js) from one JSON trip model ([`src/data.js`](./src/data.js)) and recompute immediately as you edit:
 
 1. **Overloaded day** — flags days whose first-to-last timed span exceeds your daily limit (default 14h).
 2. **Missing transport legs** — catches flights or overnight buses mentioned in the itinerary that are missing from the Transport tab.
@@ -24,8 +35,10 @@ All 7 checks run in [`src/checks.js`](./src/checks.js) from one JSON trip model 
 5. **Backtracking** — detects `A → B → A` non-base detours and reversed corridor sequences.
 6. **Closed weekdays** — computes real calendar weekdays for every venue with closed-day rules (e.g., Ghibli Museum closed Tuesdays).
 7. **Budget settlement & cap** — sums itemized expenses live and checks against an optional budget cap.
+8. **Last-train risk** — flags non-base activities starting at/after 22:30 (configurable), when the last train or bus home may already be gone.
+9. **Luggage conflicts** — check-out day sightseeing with nowhere for the bags, or stored luggage never picked up before a flight/night bus departs.
 
-Tap any check row to jump straight to the relevant day or tab. Open the **☰** menu to switch between the default **Japan Winter Route** (11 days) and the **Kyoto Weekend Conflict Stress Test** (3 days, all 7 checks firing), or import/export your own trip JSON.
+Tap any check row to jump straight to the relevant day or tab. Open the **☰** menu to switch between the default **Japan Winter Route** (11 days, 3 warnings) and the **Kyoto Weekend Conflict Stress Test** (3 days, all 9 checks firing), or import/export your own trip JSON.
 
 ## What It Does — and Doesn't — Check
 
@@ -33,7 +46,7 @@ Checks run only on data inside the plan: the times, areas, stop order, closed we
 
 ## Bring Your Own Trip (No JSON Required)
 
-- **Paste plain-text plan** — in the ☰ menu, paste a few lines like `2027-03-01` / `09:00 Flight to Tokyo @ Haneda` / `11:30 Museum (closed Tue) @ Ueno`. Packtual parses it entirely in the browser, builds the trip, and runs all 7 checks instantly. Edit mode then lets you fix times, descriptions, and areas inline while a floating status bar (`3 alerts · 4 passed ↑`) updates under your thumb.
+- **Paste plain-text plan** — in the ☰ menu, paste a few lines like `2027-03-01` / `09:00 Flight to Tokyo @ Haneda` / `11:30 Museum (closed Tue) @ Ueno`. Packtual parses it entirely in the browser, builds the trip, and runs all 9 checks instantly. Edit mode then lets you fix times, descriptions, and areas inline while a floating status bar (`3 alerts · 6 passed ↑`) updates under your thumb.
 - **Share link, zero backend** — *Copy share link* compresses the whole trip into the URL itself (`#plan=…`, deflate + base64url, no CDN library). Travel companions open the link and see your exact edited version. No account, no server, no database — running cost stays $0.
 - **Crash-proof imports** — partial JSON, stale local storage, or a mangled share link are schema-normalized and trial-rendered before anything is saved, so a bad paste can never white-screen the app.
 
@@ -45,12 +58,12 @@ packtual/
 ├── styles.css                 # Snow-country visual design system
 ├── src/
 │   ├── data.js                # Built-in sample trip datasets (JSON model)
-│   ├── checks.js              # Pure 7-rule Plan Checks engine (browser + Node)
+│   ├── checks.js              # Pure 9-rule Plan Checks engine (browser + Node)
 │   ├── trip.js                # Schema normalization, text import, share links
 │   └── app.js                 # Local-first state, editor, DRIFT progress, snow canvas
 ├── assets/                    # 14 original WebP illustrations
 ├── test/
-│   ├── checks.test.mjs        # Unit tests run during Amplify CI build
+│   ├── checks.test.mjs        # Unit tests (run in CI on deploy)
 │   └── interaction-test.cjs   # jsdom interaction simulation (needs jsdom)
 ├── scripts/
 │   └── build-singlefile.mjs   # Optional offline single-file HTML packager
@@ -71,8 +84,11 @@ node scripts/build-singlefile.mjs
 
 Open `index.html` directly in any browser (or serve locally with `npx serve .`).
 
-## Deploying on AWS Amplify Hosting
+## Deploying
 
-1. Push this repository to a public GitHub repo.
-2. Deploy via **AWS Amplify Hosting** (Basic `$0/month` tier, GitHub login) using the included [`amplify.yml`](./amplify.yml) — Amplify automatically runs `node test/checks.test.mjs` on every push and serves the static site via CloudFront CDN.
-3. **AWS Agent Toolkit (Amplify Skill) Evidence**: *(Add command log / screenshot from your Amplify skill deployment here before submission.)*
+- **GitHub Pages** (current live demo): serve the repo root as a static site — no build step.
+- **AWS Amplify Hosting**: included [`amplify.yml`](./amplify.yml) runs `node test/checks.test.mjs` on every push and serves the static site via CloudFront. Deployment pending an Amplify app-quota increase on the account.
+
+## About
+
+Solo project by **Isla Wu**, built with AI-assisted development. Sample itinerary and budget figures are illustrative.

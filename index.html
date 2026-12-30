@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Packtual — Finally, a trip plan you'll actually follow</title>
-<meta name="description" content="Packtual checks the trip plan you enter, not just lists it: overloaded days, missing transport legs, tight transfers, lodging gaps, backtracking routes, closed-weekday conflicts, and budget settlement — local-first in the browser.">
+<meta name="description" content="Packtual checks the trip plan you enter, not just lists it: overloaded days, missing transport legs, tight transfers, lodging gaps, backtracking routes, closed-weekday conflicts, budget settlement, last-train risks and luggage conflicts — local-first in the browser.">
 <meta property="og:title" content="Packtual — Finally, a trip plan you'll actually follow">
 <meta property="og:description" content="A local-first trip plan checker that catches tight transfers, overloaded days, backtracking, closed weekdays, lodging gaps, and budget issues live.">
 <meta property="og:type" content="website">
@@ -44,10 +44,21 @@
 
   <div class="stats">
     <div class="stat"><b id="statBudget">&yen;188,900</b><span>SAMPLE ESTIMATED BUDGET</span></div>
-    <div class="stat"><b id="checksCount">0 / 7</b><span id="checksLabel">WARNINGS</span></div>
+    <div class="stat"><b id="checksCount">0 / 9</b><span id="checksLabel">WARNINGS</span></div>
     <div class="stat"><b id="statChecklist">0/12</b><span>CHECKLIST</span></div>
     <span class="diamond" aria-hidden="true"></span>
   </div>
+
+  <section class="guide-card" id="guideCard" aria-label="Quick start">
+    <button class="guide-close" id="guideClose" type="button" aria-label="Dismiss quick start">&times;</button>
+    <h2>New here? 30-second start</h2>
+    <ol>
+      <li><b>Look</b> — this sample trip already fails 3 of 9 Plan Checks below.</li>
+      <li><b>Paste yours</b> — tap below, paste a few lines of your own plan, checks run instantly. No account, nothing leaves your device.</li>
+      <li><b>Fix &amp; share</b> — edit inline, then copy a share link for your travel companions.</li>
+    </ol>
+    <button class="pill-btn guide-cta" id="guidePasteBtn" type="button">Paste my own plan</button>
+  </section>
 
   <section class="checks" id="planChecks" aria-label="Plan checks">
     <div class="checks-head">
@@ -113,7 +124,7 @@
   </div>
 </div>
 
-<button class="checks-fab" id="checksFab" type="button" aria-label="Back to Plan Checks" aria-live="polite"><span id="checksFabText">3 alerts · 4 passed</span><span aria-hidden="true"> ↑</span></button>
+<button class="checks-fab" id="checksFab" type="button" aria-label="Back to Plan Checks" aria-live="polite"><span id="checksFabText">3 alerts · 6 passed</span><span aria-hidden="true"> ↑</span></button>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
