@@ -18,11 +18,11 @@ assert.equal(isValidISO('2027-01-20'), true);
 assert.equal(isValidISO('2027-02-30'), false);
 assert.equal(isValidISO('not-a-date'), false);
 
-// 3. Default Japan Winter Route: 3 warns, 4 passes
+// 3. Default Japan Winter Route: 3 warns, 6 passes
 const japanChecks = runPlanChecks(PRESETS.japan);
-assert.equal(japanChecks.length, 7);
+assert.equal(japanChecks.length, 9);
 assert.equal(japanChecks.filter(r => r.level === 'warn').length, 3);
-assert.equal(japanChecks.filter(r => r.level === 'pass').length, 4);
+assert.equal(japanChecks.filter(r => r.level === 'pass').length, 6);
 assert.equal(japanChecks.find(r => r.tag === 'Overloaded day').level, 'warn');
 assert.equal(japanChecks.find(r => r.tag === 'Missing leg').level, 'warn');
 assert.equal(japanChecks.find(r => r.tag === 'Tight transfer').level, 'warn');
@@ -30,11 +30,13 @@ assert.equal(japanChecks.find(r => r.tag === 'Lodging').level, 'pass');
 assert.equal(japanChecks.find(r => r.tag === 'Backtracking').level, 'pass');
 assert.equal(japanChecks.find(r => r.tag === 'Closed days').level, 'pass');
 assert.equal(japanChecks.find(r => r.tag === 'Budget').title, 'Budget settles to ¥188,900');
+assert.equal(japanChecks.find(r => r.tag === 'Last train').level, 'pass');
+assert.equal(japanChecks.find(r => r.tag === 'Luggage').level, 'pass');
 
-// 4. Stress-test preset: all 7 rules trigger warn
+// 4. Stress-test preset: all 9 rules trigger warn
 const stressChecks = runPlanChecks(PRESETS.stress);
-assert.equal(stressChecks.length, 7);
-assert.equal(stressChecks.filter(r => r.level === 'warn').length, 7);
+assert.equal(stressChecks.length, 9);
+assert.equal(stressChecks.filter(r => r.level === 'warn').length, 9);
 
 // 5. Out-of-order / multi-year date safety (must not hang)
 const wild = JSON.parse(JSON.stringify(PRESETS.stress));
@@ -60,12 +62,12 @@ assert.deepEqual(partial.checklist, []);
 assert.deepEqual(partial.budget.items, []);
 assert.ok(partial.meta.cities.length >= 1);
 assert.ok(partial.meta.routeStops.length >= 1);
-assert.equal(runPlanChecks(partial).length, 7);
+assert.equal(runPlanChecks(partial).length, 9);
 const garbage = normalizeTrip({ days: 'nope', budget: 42, checklist: [null, 'Passport', { text: 'Charger' }] });
 assert.equal(garbage.days.length, 1);
 assert.equal(garbage.checklist.length, 2);
-assert.equal(runPlanChecks(garbage).length, 7);
-assert.equal(runPlanChecks(normalizeTrip(null)).length, 7);
+assert.equal(runPlanChecks(garbage).length, 9);
+assert.equal(runPlanChecks(normalizeTrip(null)).length, 9);
 
 // 8. Plain-text plan parsing + checks run on the result
 const { trip: pasted } = parsePlainTextPlan([
@@ -86,7 +88,7 @@ assert.deepEqual(pasted.days[1].items.map(i => i.time), ['10:00', '14:00']);
 assert.deepEqual(pasted.days[1].items[1].closedWeekdays, [2]);
 assert.equal(pasted.days[0].items[0].type, 'flight');
 const pastedChecks = runPlanChecks(pasted);
-assert.equal(pastedChecks.length, 7);
+assert.equal(pastedChecks.length, 9);
 // 2027-03-02 is a Tuesday, so the museum closure must warn
 assert.equal(pastedChecks.find(r => r.tag === 'Closed days').level, 'warn');
 assert.throws(() => parsePlainTextPlan('   \n  '));
@@ -193,5 +195,43 @@ assert.ok(routeProgressX(stops, 1.5, 11) > 6 && routeProgressX(stops, 1.5, 11) <
 assert.equal(routeProgressX([], 5, 11), 6);
 assert.equal(routeProgressX(stops, -3, 11), 6);
 assert.equal(routeProgressX(stops, 99, 11), 94);
+
+
+// 16. Last-train risk: late non-base activity warns; night bus / base exempt
+const lateNight = normalizeTrip({
+  meta: { title: 'Late' },
+  days: [{ date: '2027-03-01', items: [
+    { time: '23:10', text: 'Bar crawl', area: 'Gion' },
+    { time: '23:45', text: 'Night bus to Tokyo', type: 'night_bus', area: 'Kyoto Station' }
+  ] }],
+  legs: [{ dayDate: '2027-03-01', mode: 'night_bus', title: 'NB', origin: 'A', destination: 'B' }]
+});
+assert.equal(runPlanChecks(lateNight).find(r => r.tag === 'Last train').level, 'warn');
+const lateOk = normalizeTrip({
+  meta: { title: 'Late ok' },
+  days: [{ date: '2027-03-01', items: [
+    { time: '21:15', text: 'Hotel check-in', area: 'Base', isBase: true },
+    { time: '23:45', text: 'Night bus to Tokyo', type: 'night_bus', area: 'Kyoto Station' }
+  ] }],
+  legs: [{ dayDate: '2027-03-01', mode: 'night_bus', title: 'NB', origin: 'A', destination: 'B' }]
+});
+assert.equal(runPlanChecks(lateOk).find(r => r.tag === 'Last train').level, 'pass');
+
+// 17. Luggage: checkout+sightseeing no storage warns; stored then depart no pickup warns; pickup fixes
+const lug1 = normalizeTrip({ meta:{title:'L1'}, days:[{date:'2027-03-01',items:[
+  {time:'09:00',text:'Check out',area:'Hotel',isBase:true},
+  {time:'10:00',text:'Museum',area:'Ueno'}]}]});
+assert.equal(runPlanChecks(lug1).find(r => r.tag === 'Luggage').level, 'warn');
+const lug2 = normalizeTrip({ meta:{title:'L2'}, days:[{date:'2027-03-01',items:[
+  {time:'09:00',text:'Store luggage at station',area:'Station'},
+  {time:'18:00',text:'Flight home',type:'flight',area:'Airport'}]}],
+  legs:[{dayDate:'2027-03-01',mode:'flight',title:'F',origin:'A',destination:'B'}]});
+assert.equal(runPlanChecks(lug2).find(r => r.tag === 'Luggage').level, 'warn');
+lug2.days[0].items.splice(1,0,{time:'16:00',text:'Pick up luggage',area:'Station'});
+assert.equal(runPlanChecks(lug2).find(r => r.tag === 'Luggage').level, 'pass');
+const lug3 = normalizeTrip({ meta:{title:'L3'}, days:[{date:'2027-03-01',items:[
+  {time:'09:00',text:'Check out, store luggage',area:'Hotel',isBase:true},
+  {time:'10:00',text:'Museum',area:'Ueno'}]}]});
+assert.equal(runPlanChecks(lug3).find(r => r.tag === 'Luggage').level, 'pass');
 
 console.log('All Plan Checks unit tests passed!');
