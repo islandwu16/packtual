@@ -235,3 +235,21 @@ const lug3 = normalizeTrip({ meta:{title:'L3'}, days:[{date:'2027-03-01',items:[
 assert.equal(runPlanChecks(lug3).find(r => r.tag === 'Luggage').level, 'pass');
 
 console.log('All Plan Checks unit tests passed!');
+
+// Fix loop: every warning carries one-line advice and a Fix that turns it green
+{
+  const { applyFix } = require('../src/checks.js');
+  for (const key of ['japan', 'stress']) {
+    let trip = JSON.parse(JSON.stringify(PRESETS[key]));
+    for (let round = 0; round < 15; round++) {
+      const warns = runPlanChecks(trip).filter(r => r.level === 'warn');
+      if (!warns.length) break;
+      warns.forEach(w => assert.ok(w.fix && w.fix.advice && w.fix.advice.length < 90, key + ' ' + w.tag + ' advice'));
+      const fixable = warns.find(w => w.fix.ops.length);
+      assert.ok(fixable, key + ' has a fixable warning');
+      trip = applyFix(trip, fixable.fix);
+    }
+    assert.equal(runPlanChecks(trip).filter(r => r.level === 'warn').length, 0, key + ' all fixed');
+  }
+}
+console.log('checks.test.mjs: all assertions passed');
