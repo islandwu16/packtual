@@ -13,8 +13,8 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
   /* Asset paths (overridden by window.PACKTUAL_ASSETS in single-file bundle) */
   const ASSETS = window.PACKTUAL_ASSETS || {
     avatar: './assets/avatar.webp',
-    driftHd: './assets/drift-hd.webp?v=20261230f',
-    driftLeap: './assets/drift-leap.webp?v=20261230f',
+    driftHd: './assets/drift-hd.webp?v=20261230g',
+    driftLeap: './assets/drift-leap.webp?v=20261230g',
     cover: './assets/cover.webp',
     corner0: './assets/corner0.webp',
     corner1: './assets/corner1.webp',
@@ -748,7 +748,7 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
   });
 
 
-  /* Mascot: cute only — koi leap DOWN onto the cover picture + bubble, no navigation */
+  /* Mascot: bean eyes at rest; tap -> sweet closed-eye smile, koi leap DOWN onto the cover, notes float, water ripples spread like a skirt */
   const mascotBtn = document.getElementById('mascotBtn');
   const mascotBubble = document.getElementById('mascotBubble');
   const mascotImg = document.getElementById('mascotImg');
@@ -781,8 +781,8 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
       mascotLeapTimer = setTimeout(() => {
         mascotBtn.classList.remove('leaping');
         if (ASSETS.driftHd && mascotImg) mascotImg.src = ASSETS.driftHd;
-      }, 2650);
-      mascotTimer = setTimeout(() => mascotBubble.classList.remove('show'), 2700);
+      }, 3250);
+      mascotTimer = setTimeout(() => mascotBubble.classList.remove('show'), 3300);
     });
   }
 
