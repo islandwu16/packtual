@@ -67,6 +67,11 @@
     <button class="guide-skip" id="guideSkipBtn" type="button">I know my way around — skip the guide</button></p>
   </section>
 
+  <div class="share-row">
+    <button class="pill-btn share-cta" id="shareTopBtn" type="button">&#128279; Share this plan</button>
+    <button class="pill-btn" id="printBtn" type="button">&#128424; Print / save PDF</button>
+  </div>
+
   <section class="checks" id="planChecks" aria-label="Plan checks">
     <div class="checks-head">
       <h2>PLAN CHECKS</h2>
@@ -80,6 +85,7 @@
       <div class="score-box score-pass"><b id="scorePassed">0</b><span>PASSED</span></div>
       <div class="score-box score-total"><b id="scoreTotal">9</b><span>CHECKS</span></div>
     </div>
+    <div class="case-strip" id="caseStrip" aria-live="polite"></div>
     <div class="sub" id="checksSub" aria-live="polite">Checking this plan&hellip;</div>
     <div class="checks-scope">Checks use the times, areas and closed days in this plan &mdash; Packtual doesn&rsquo;t look up live timetables or opening hours.</div>
     <div id="checksList"></div>
@@ -289,6 +295,8 @@
     </div>
   </div>
 </div>
+
+<section class="print-sheet" id="printSheet" aria-hidden="true"></section>
 
 <script src="./src/data.js"></script>
 <script src="./src/checks.js"></script>

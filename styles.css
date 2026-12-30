@@ -437,3 +437,29 @@ body.editing .move-btns{display:flex}
 .check-ico.pass{background:#2e7d52;color:#fff;width:26px;height:26px;flex-basis:26px;line-height:26px;font-size:14px}
 .check-row.warn .check-tag{color:#c0392b}
 .check-row.pass .check-tag{color:#2e7d52}
+
+/* Case-first strip, fix buttons, share/print row */
+.share-row{display:flex;gap:8px;margin:10px 6px 0}
+.share-row .pill-btn{flex:1;min-height:40px;font-size:12.5px;font-weight:600}
+.share-cta{background:var(--accent-dark);color:#fff;border-color:var(--accent-dark)}
+.share-cta:hover{background:#2a5f82;color:#fff}
+.case-strip{margin:0 0 10px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.5}
+.case-strip.has-warns{background:#fdf0ee;border:1.5px solid #e5a49a;color:#7c2418}
+.case-strip.all-clear{background:#eef7f0;border:1.5px solid #a9d3ba;color:#1e5c3a}
+.case-strip b{display:block;margin-bottom:6px}
+.case-chip{border:1.5px solid #c0392b;background:#fff;color:#c0392b;border-radius:999px;
+  padding:4px 10px;margin:0 6px 6px 0;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.case-chip:hover{background:#c0392b;color:#fff}
+.check-main{display:flex;gap:10px;align-items:flex-start;flex:1;text-align:left;background:none;
+  border:none;font:inherit;cursor:pointer;padding:0;min-width:0}
+.check-fix-advice{color:#7c2418;font-weight:600}
+.fix-btn{flex:none;align-self:center;border:none;border-radius:999px;background:#c0392b;color:#fff;
+  font:inherit;font-size:11.5px;font-weight:700;padding:8px 12px;cursor:pointer;min-height:36px}
+.fix-btn:hover{background:#2e7d52}
+.print-sheet{display:none}
+@media print{
+  body>*{display:none!important}
+  body>.print-sheet{display:block!important;font-family:-apple-system,'Segoe UI',sans-serif;color:#222;padding:24px}
+  .print-sheet h1{font-size:22px}.print-sheet h2{font-size:15px;margin:18px 0 6px}
+  .print-sheet ul{margin:0;padding-left:18px;line-height:1.6;font-size:13px}
+}
