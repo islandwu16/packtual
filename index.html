@@ -49,6 +49,29 @@
     <span class="diamond" aria-hidden="true"></span>
   </div>
 
+  <section class="selling" id="selling" aria-label="What Packtual catches">
+    <div class="selling-head">
+      <div>
+        <h2>9 MISTAKES IT CATCHES</h2>
+        <p>Before they ruin your trip · 出发前查出9种翻车</p>
+      </div>
+      <span class="selling-count" aria-hidden="true">9</span>
+    </div>
+    <div class="selling-grid">
+      <article class="sell-card"><span class="sell-ico" aria-hidden="true">&#9728;</span><h3>Overloaded day</h3><span class="sell-zh">一天太满</span><p>06:30 hike to 23:10 bars — a 16h40m marathon.</p></article>
+      <article class="sell-card"><span class="sell-ico" aria-hidden="true">&#9992;</span><h3>Missing leg</h3><span class="sell-zh">交通漏订</span><p>A flight in the plan, but no leg booked for it.</p></article>
+      <article class="sell-card"><span class="sell-ico" aria-hidden="true">&#8644;</span><h3>Tight transfer</h3><span class="sell-zh">换乘太紧</span><p>Night bus lands 06:15, museum entry 09:30.</p></article>
+      <article class="sell-card"><span class="sell-ico" aria-hidden="true">&#8962;</span><h3>Lodging gap</h3><span class="sell-zh">住宿缺口</span><p>Every night needs a bed — one night has none.</p></article>
+      <article class="sell-card"><span class="sell-ico" aria-hidden="true">&#8617;</span><h3>Backtracking</h3><span class="sell-zh">走回头路</span><p>East &rarr; west &rarr; east &rarr; west, all in one day.</p></article>
+      <article class="sell-card"><span class="sell-ico" aria-hidden="true">&#10005;</span><h3>Closed weekday</h3><span class="sell-zh">闭馆日</span><p>Ghibli Museum is closed Tuesdays. You picked Tuesday.</p></article>
+      <article class="sell-card"><span class="sell-ico" aria-hidden="true">&yen;</span><h3>Over budget</h3><span class="sell-zh">超预算</span><p>Itemised total sails past your ¥60,000 cap.</p></article>
+      <article class="sell-card"><span class="sell-ico" aria-hidden="true">&#9790;</span><h3>Last-train risk</h3><span class="sell-zh">末班车</span><p>Still out at 23:10 — is there a train back?</p></article>
+      <article class="sell-card"><span class="sell-ico" aria-hidden="true">&#9635;</span><h3>Luggage conflict</h3><span class="sell-zh">行李冲突</span><p>Checked out, then sightseeing with suitcases in tow.</p></article>
+    </div>
+    <button class="demo-btn" id="demoMistakesBtn" type="button">&#9888; See it catch mistakes</button>
+    <p class="selling-note" id="demoNote">One tap loads a deliberately broken Kyoto weekend — all 9 checks fire red.</p>
+  </section>
+
   <section class="guide-card" id="guideCard" aria-label="Quick start">
     <button class="guide-close" id="guideClose" type="button" aria-label="Dismiss quick start">&times;</button>
     <h2>New here? 30-second start</h2>
@@ -72,6 +95,11 @@
       <div class="checks-actions">
         <button class="pill-btn" id="toggleEditPill" type="button">Edit plan</button>
       </div>
+    </div>
+    <div class="checks-score" aria-hidden="true">
+      <div class="score-box score-warn"><b id="scoreWarns">0</b><span>WARNINGS<br>报警</span></div>
+      <div class="score-box score-pass"><b id="scorePassed">0</b><span>PASSED<br>通过</span></div>
+      <div class="score-box score-total"><b id="scoreTotal">9</b><span>CHECKS<br>共9条</span></div>
     </div>
     <div class="sub" id="checksSub" aria-live="polite">Checking this plan&hellip;</div>
     <div class="checks-scope">Checks use the times, areas and closed days in this plan &mdash; Packtual doesn&rsquo;t look up live timetables or opening hours.</div>

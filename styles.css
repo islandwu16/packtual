@@ -398,3 +398,62 @@ body.editing .move-btns{display:flex}
 .wizard-steps span.on{background:var(--accent-dark);color:#fff;border-color:var(--accent-dark);font-weight:600}
 .wizard-hint{font-size:13px;color:#42596a;line-height:1.55;margin:0 0 10px}
 .wizard-summary{background:#f3f7fa;border:1.5px dashed #b9cdd9;border-radius:10px;padding:12px;font-size:13px;line-height:1.6;color:#22364a}
+
+/* Selling points: 9 checks at a glance (first screen) */
+.selling{
+  margin:14px 6px 0;padding:16px 14px 14px;border-radius:16px;
+  background:linear-gradient(180deg,#fdf6ec,#fbf3e4);
+  border:1.5px solid #e3cfa3;color:#33475c;
+}
+.selling-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.selling-head h2{margin:0;font-size:15px;letter-spacing:2px;color:#7a4d0d}
+.selling-head p{margin:3px 0 0;font-size:12px;color:#6b5a3a}
+.selling-count{
+  flex:none;width:44px;height:44px;border-radius:50%;background:#c0392b;color:#fff;
+  font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 3px 10px rgb(192 57 43/.35);
+}
+.selling-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.sell-card{
+  background:rgba(255,255,255,.85);border:1px solid #ead9b8;border-radius:12px;
+  padding:10px 8px;text-align:center;
+}
+.sell-ico{
+  display:inline-flex;width:34px;height:34px;border-radius:50%;align-items:center;justify-content:center;
+  background:#f7e3c3;color:#8a5a12;font-size:17px;font-weight:700;
+}
+.sell-card h3{margin:6px 0 1px;font-size:12px;line-height:1.25;color:#22364a}
+.sell-zh{display:block;font-size:11px;color:#a06a1c;font-weight:600}
+.sell-card p{margin:5px 0 0;font-size:10.5px;line-height:1.4;color:#5a6b78}
+.demo-btn{
+  display:block;width:100%;margin-top:14px;padding:14px;border:none;border-radius:999px;
+  background:#c0392b;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;
+  box-shadow:0 4px 14px rgb(192 57 43/.35);transition:transform .12s,background .12s;
+}
+.demo-btn:hover{background:#a93226}
+.demo-btn:active{transform:scale(.98)}
+.demo-btn.restore{background:var(--accent-dark);box-shadow:0 4px 14px rgb(29 78 110/.3)}
+.demo-btn.restore:hover{background:#2a5f82}
+.selling-note{margin:8px 0 0;text-align:center;font-size:11.5px;color:#6b5a3a;line-height:1.45}
+
+/* Checks scoreboard + stronger warn/pass rows */
+.checks-score{display:flex;gap:8px;margin:10px 0 12px}
+.score-box{
+  flex:1;text-align:center;border-radius:12px;padding:10px 4px;border:1.5px solid var(--border);
+  background:#f7fafc;
+}
+.score-box b{display:block;font-size:34px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.score-box span{display:block;margin-top:5px;font-size:9.5px;letter-spacing:.14em;line-height:1.5;color:var(--dim)}
+.score-warn{background:#fdf0ee;border-color:#e5a49a}
+.score-warn b{color:#c0392b}
+.score-pass{background:#eef7f0;border-color:#a9d3ba}
+.score-pass b{color:#2e7d52}
+.score-total b{color:var(--accent-dark)}
+.check-row.warn{background:#fdf3f1;border-left:4px solid #c0392b;border-radius:8px;margin-top:6px;padding-left:8px}
+.check-row.warn:hover{background:#fbe7e3}
+.check-row.pass{background:#f2f8f3;border-left:4px solid #7fb894;border-radius:8px;margin-top:6px;padding-left:8px}
+.check-row.pass:hover{background:#e7f2e9}
+.check-ico.warn{background:#c0392b;color:#fff;width:26px;height:26px;flex-basis:26px;line-height:26px;font-size:15px}
+.check-ico.pass{background:#2e7d52;color:#fff;width:26px;height:26px;flex-basis:26px;line-height:26px;font-size:14px}
+.check-row.warn .check-tag{color:#c0392b}
+.check-row.pass .check-tag{color:#2e7d52}
