@@ -1,6 +1,11 @@
 document.documentElement.style.overflowY='auto';document.body.style.overflowY='auto';
 /* Packtual — local-first UI, interactive editor, DRIFT route progress & snow canvas */
 (function(){
+  /* Safety: never start with a leftover inert/overflow lock swallowing taps */
+  ['.phone', '#routeBottom', '#checksFab'].forEach(sel => {
+    const el = document.querySelector(sel);
+    if (el && 'inert' in el) el.inert = false;
+  });
   const PRESETS = window.PACKTUAL_PRESETS;
   const { WEEKDAYS, MONTHS, isValidISO, parseISO, fmtShortDate, fmtDateRange, parseMins, runPlanChecks, applyFix } = window.PACKTUAL_CHECKS;
   const { normalizeTrip, parsePlainTextPlan, encodeShare, decodeShare, insertItemSorted, resortDayItems, routeProgressX } = window.PACKTUAL_TRIP;
@@ -473,7 +478,9 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
 
   function updateEditChrome(){
     document.body.classList.toggle('editing', editMode);
-    document.getElementById('editBtn').classList.toggle('active', editMode);
+    const eb = document.getElementById('editBtn');
+    eb.classList.toggle('active', editMode);
+    eb.setAttribute('aria-pressed', editMode ? 'true' : 'false');
     const pill = document.getElementById('toggleEditPill');
     pill.classList.toggle('on', editMode);
     pill.textContent = editMode ? 'Done editing' : 'Edit plan';
@@ -737,21 +744,23 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
   });
 
 
-  /* Mascot: cute only — bounce + speech bubble, no navigation */
+  /* Mascot: cute only — koi leap out of the circle + bubble, no navigation */
   const mascotBtn = document.getElementById('mascotBtn');
   const mascotBubble = document.getElementById('mascotBubble');
   const mascotLines = ['Ready when you are!', 'Nice plan. Let me check it!', 'Snow day, best day!', 'Tap Fix and watch it turn green!'];
-  let mascotIdx = 0, mascotTimer = null;
+  let mascotIdx = 0, mascotTimer = null, mascotLeapTimer = null;
   if (mascotBtn && mascotBubble) {
     mascotBtn.addEventListener('click', () => {
       mascotBubble.textContent = mascotLines[mascotIdx % mascotLines.length];
       mascotIdx++;
-      mascotBtn.classList.remove('mascot-bounce');
+      mascotBtn.classList.remove('leaping');
       void mascotBtn.offsetWidth;
-      mascotBtn.classList.add('mascot-bounce');
+      mascotBtn.classList.add('leaping');
       mascotBubble.classList.add('show');
       clearTimeout(mascotTimer);
-      mascotTimer = setTimeout(() => mascotBubble.classList.remove('show'), 2200);
+      clearTimeout(mascotLeapTimer);
+      mascotLeapTimer = setTimeout(() => mascotBtn.classList.remove('leaping'), 2350);
+      mascotTimer = setTimeout(() => mascotBubble.classList.remove('show'), 2400);
     });
   }
 
@@ -1231,7 +1240,7 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
       if (navigator.share) { await navigator.share({ title: 'Packtual — ' + state.meta.title, url }); }
       else if (navigator.clipboard) { await navigator.clipboard.writeText(url); showToast('Share link copied — companions open the exact plan.'); }
       else showToast(url);
-    } catch (err) { if (!err || err.name !== 'AbortError') showToast('Share link ready in the ☰ menu.'); }
+    } catch (err) { if (!err || err.name !== 'AbortError') showToast('Share link ready in Menu.'); }
   });
   const printBtn = document.getElementById('printBtn');
   if (printBtn) printBtn.addEventListener('click', () => {
