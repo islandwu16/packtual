@@ -13,8 +13,8 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
   /* Asset paths (overridden by window.PACKTUAL_ASSETS in single-file bundle) */
   const ASSETS = window.PACKTUAL_ASSETS || {
     avatar: './assets/avatar.webp',
-    driftHd: './assets/drift-hd.webp?v=20261230h',
-    driftLeap: './assets/drift-leap.webp?v=20261230h',
+    driftHd: './assets/drift-hd.webp?v=20261230i',
+    driftLeap: './assets/drift-leap.webp?v=20261230i',
     cover: './assets/cover.webp',
     corner0: './assets/corner0.webp',
     corner1: './assets/corner1.webp',
@@ -1223,6 +1223,27 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
   /* Floating checks status -> back to Plan Checks */
   document.getElementById('checksFab').addEventListener('click', () => {
     document.getElementById('planChecks').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  /* Messy notes -> plan (OpenCSG model when configured, local rules otherwise) */
+  const MESSY_EXAMPLE = 'Sat morning Senso-ji, afternoon Akihabara, evening ramen. Sun morning Tsukiji Market, lunch sushi, afternoon teamLab';
+  document.getElementById('messyExampleBtn').addEventListener('click', () => {
+    document.getElementById('messyBox').value = MESSY_EXAMPLE;
+    document.getElementById('messyStatus').textContent = 'Example loaded — tap “Turn into a plan”.';
+  });
+  document.getElementById('messyApplyBtn').addEventListener('click', async () => {
+    const status = document.getElementById('messyStatus');
+    try {
+      status.textContent = 'Lining up your notes…';
+      const { days } = await window.PACKTUAL_MESSY.parseMessyNotesSmart(document.getElementById('messyBox').value);
+      const trip = normalizeTrip(window.PACKTUAL_MESSY.tripFromDays(days));
+      if (!applyTrip(trip, { undoLabel: 'Trip replaced by messy notes.' })) throw new Error('That plan could not be rendered.');
+      closeModals();
+      setEditMode(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      status.textContent = err.message;
+    }
   });
 
   /* Paste plain-text plan */
