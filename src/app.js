@@ -1,7 +1,7 @@
 /* Packtual — local-first UI, interactive editor, DRIFT route progress & snow canvas */
 (function(){
   const PRESETS = window.PACKTUAL_PRESETS;
-  const { WEEKDAYS, MONTHS, isValidISO, parseISO, fmtShortDate, fmtDateRange, parseMins, runPlanChecks } = window.PACKTUAL_CHECKS;
+  const { WEEKDAYS, MONTHS, isValidISO, parseISO, fmtShortDate, fmtDateRange, parseMins, runPlanChecks, applyFix } = window.PACKTUAL_CHECKS;
   const { normalizeTrip, parsePlainTextPlan, encodeShare, decodeShare, insertItemSorted, resortDayItems, routeProgressX } = window.PACKTUAL_TRIP;
 
   /* Asset paths (overridden by window.PACKTUAL_ASSETS in single-file bundle) */
@@ -286,12 +286,27 @@
       const note = document.getElementById('sellingExample');
       if (note && inDemo) note.textContent = 'This broken Kyoto weekend fires all 9 checks below. One tap restores your previous trip.';
     }
-    document.getElementById('checksList').innerHTML = lastChecks.map((r, idx) =>
-      '<button class="check-row ' + r.level + '" type="button" data-check-idx="' + idx + '">' +
+    const orderedChecks = lastChecks.map((r, idx) => ({ r, idx }))
+      .sort((a, b) => (a.r.level === b.r.level ? a.idx - b.idx : a.r.level === 'warn' ? -1 : 1));
+    const caseStrip = document.getElementById('caseStrip');
+    if (caseStrip) {
+      const warnRows = orderedChecks.filter(x => x.r.level === 'warn');
+      caseStrip.className = 'case-strip' + (warnRows.length ? ' has-warns' : ' all-clear');
+      caseStrip.innerHTML = warnRows.length
+        ? '<b>Live example — ' + esc(state.meta.title) + ': ' + warnRows.length + ' problem' + (warnRows.length === 1 ? '' : 's') + ' found</b>' +
+          warnRows.map(x => '<button class="case-chip" type="button" data-check-idx="' + x.idx + '">! ' + esc(x.r.tag) + '</button>').join('')
+        : '<b>Live example — ' + esc(state.meta.title) + ': all 9 checks green</b>';
+    }
+    document.getElementById('checksList').innerHTML = orderedChecks.map(({ r, idx }) =>
+      '<div class="check-row ' + r.level + '">' +
+      '<button class="check-main" type="button" data-check-idx="' + idx + '">' +
       '<span class="check-ico ' + r.level + '">' + (r.level === 'warn' ? '!' : '✓') + '</span>' +
       '<span class="check-body"><span class="check-tag">' + esc(r.tag) + '</span><br><b>' + esc(r.title) + '</b>' +
-      (r.detail ? '<br>' + esc(r.detail) : '') + '</span>' +
-      '<span class="check-go" aria-hidden="true">&#8250;</span></button>'
+      (r.level === 'warn' && r.fix ? '<br><span class="check-fix-advice">' + esc(r.fix.advice) + '</span>' : '') + '</span>' +
+      '<span class="check-go" aria-hidden="true">&#8250;</span></button>' +
+      (r.level === 'warn' && r.fix && r.fix.label && r.fix.ops.length
+        ? '<button class="fix-btn" type="button" data-fix-idx="' + idx + '">' + esc(r.fix.label) + '</button>' : '') +
+      '</div>'
     ).join('');
 
     // Itinerary panel
@@ -466,8 +481,16 @@
   function setEditMode(on){ editMode = !!on; renderAll(); }
 
   /* Clickable Plan Checks -> switch tab, scroll & highlight */
-  document.getElementById('checksList').addEventListener('click', e => {
-    const row = e.target.closest('.check-row[data-check-idx]');
+  document.getElementById('planChecks').addEventListener('click', e => {
+    const fixBtn = e.target.closest('[data-fix-idx]');
+    if (fixBtn) {
+      const chk = lastChecks[+fixBtn.dataset.fixIdx];
+      if (chk && chk.fix && applyTrip(applyFix(state, chk.fix), { undoLabel: 'Fix applied — Undo restores the previous plan.' })) {
+        showToast('Fixed: ' + chk.tag + ' — watch it turn green.');
+      }
+      return;
+    }
+    const row = e.target.closest('[data-check-idx]');
     if (!row) return;
     const chk = lastChecks[+row.dataset.checkIdx];
     if (!chk || !chk.target) return;
@@ -1139,6 +1162,37 @@
     } catch (err) {
       document.getElementById('pasteStatus').textContent = err.message;
     }
+  });
+
+  /* Prominent share + print/PDF itinerary sheet */
+  const shareTopBtn = document.getElementById('shareTopBtn');
+  if (shareTopBtn) shareTopBtn.addEventListener('click', async () => {
+    try {
+      const payload = await encodeShare(state);
+      const url = location.origin + location.pathname + '#plan=' + payload;
+      if (navigator.share) { await navigator.share({ title: 'Packtual — ' + state.meta.title, url }); }
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(url); showToast('Share link copied — companions open the exact plan.'); }
+      else showToast(url);
+    } catch (err) { if (!err || err.name !== 'AbortError') showToast('Share link ready in the ☰ menu.'); }
+  });
+  const printBtn = document.getElementById('printBtn');
+  if (printBtn) printBtn.addEventListener('click', () => {
+    const sheet = document.getElementById('printSheet');
+    const warns = lastChecks.filter(r => r.level === 'warn');
+    sheet.innerHTML =
+      '<h1>Packtual — ' + esc(state.meta.title) + '</h1>' +
+      '<p>' + state.days.length + ' days · ' + (state.meta.cities || []).join(' → ') + ' · Plan Checks: ' +
+      warns.length + ' warning' + (warns.length === 1 ? '' : 's') + ', ' + (lastChecks.length - warns.length) + ' passed</p>' +
+      (warns.length ? '<h2>Fix first</h2><ul>' + warns.map(r => '<li><b>' + esc(r.tag) + ':</b> ' + esc(r.title) + ' — ' + esc(r.fix ? r.fix.advice : '') + '</li>').join('') + '</ul>' : '<p>All 9 checks green.</p>') +
+      state.days.map(day =>
+        '<h2>' + esc(fmtShortDate(day.date)) + ' — ' + esc(day.title) + '</h2><ul>' +
+        day.items.map(it => '<li><b>' + esc(it.time) + '</b> ' + esc(it.text) + (it.area ? ' (' + esc(it.area) + ')' : '') + '</li>').join('') +
+        '</ul>').join('') +
+      '<h2>Transport</h2><ul>' + state.legs.map(l => '<li><b>' + esc(l.title) + '</b> ' + esc(l.sub || '') + '</li>').join('') + '</ul>' +
+      '<h2>Bookings</h2><ul>' + state.bookings.map(b => '<li><b>' + esc(b.name) + '</b> ' +
+        esc(b.kind === 'lodging' ? fmtDateRange(b.checkIn, b.checkOut) : fmtShortDate(b.date)) + '</li>').join('') + '</ul>' +
+      '<p>Generated by Packtual — local-first trip checker.</p>';
+    window.print();
   });
 
   /* Zero-backend share link: whole trip compressed into #plan= */
