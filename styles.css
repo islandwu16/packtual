@@ -4,6 +4,7 @@
   --accent:#4a7189;--accent-dark:#1d4e6e;--warn:#8a5a12;--cover-frame:rgb(109 143 163/.55);
   --nav-glyph:#aecfe2;
 }
+html,body{height:auto;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 body{
   margin:0;
   background:linear-gradient(180deg,#fbfcfc 0%,#f3f7f8 46%,#eef3f5 100%);
@@ -463,3 +464,7 @@ body.editing .move-btns{display:flex}
   .print-sheet h1{font-size:22px}.print-sheet h2{font-size:15px;margin:18px 0 6px}
   .print-sheet ul{margin:0;padding-left:18px;line-height:1.6;font-size:13px}
 }
+
+.phone{touch-action:pan-y}
+.route-bottom{pointer-events:none}
+.route-bottom button{pointer-events:auto}
