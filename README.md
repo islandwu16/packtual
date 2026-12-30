@@ -69,6 +69,7 @@ Checks run only on data inside the plan: the times, areas, stop order, closed we
 
 ## Bring Your Own Trip (No JSON Required)
 
+- **Drop messy notes** — paste notes as they are (`Sat morning Senso-ji, afternoon Akihabara, evening ramen`); Packtual lines them up by day and time, then checks the plan. Local rules run offline; an OpenCSG model endpoint can be configured in `src/messy.js` (`PACKTUAL_AI_CONFIG`) and any model failure falls back to the rules.
 - **Paste plain-text plan** — in the ☰ menu, paste a few lines like `2027-03-01` / `09:00 Flight to Tokyo @ Haneda` / `11:30 Museum (closed Tue) @ Ueno`. Packtual parses it entirely in the browser, builds the trip, and runs all 9 checks instantly. Edit mode then lets you fix times, descriptions, and areas inline while a floating status bar (`3 alerts · 6 passed ↑`) updates under your thumb.
 - **Share link, zero backend** — *Copy share link* compresses the whole trip into the URL itself (`#plan=…`, deflate + base64url, no CDN library). Travel companions open the link and see your exact edited version. No account, no server, no database — running cost stays $0.
 - **Crash-proof imports** — partial JSON, stale local storage, or a mangled share link are schema-normalized and trial-rendered before anything is saved, so a bad paste can never white-screen the app.

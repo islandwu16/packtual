@@ -10,7 +10,7 @@
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#f6f8f9">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23eef4f7'/%3E%3Cg stroke='%231d4e6e' stroke-width='3.5' stroke-linecap='round' fill='none'%3E%3Cpath d='M32 10v44M13 21l38 22M51 21L13 43'/%3E%3Cpath d='M32 10l-6 7M32 10l6 7M32 54l-6-7M32 54l6-7'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="./styles.css?v=20261230h">
+<link rel="stylesheet" href="./styles.css?v=20261230i">
 </head>
 <body>
 <noscript>
@@ -31,7 +31,7 @@
         <span class="mascot-stage" aria-hidden="true">
           <span class="mascot-ring"></span>
           <span class="mascot-ripples"><i></i><i></i><i></i><i></i><i></i></span>
-          <img id="mascotImg" src="./assets/drift-hd.webp?v=20261230h" alt="">
+          <img id="mascotImg" src="./assets/drift-hd.webp?v=20261230i" alt="">
           <span class="mascot-notes">
             <i style="--nx:-76px;--ny:-40px;--d:0s;--c:#e75d8f">♪</i>
             <i style="--nx:-64px;--ny:34px;--d:.14s;--c:#58a65c">♫</i>
@@ -231,6 +231,17 @@
     </div>
 
     <div class="menu-section">
+      <h4>Drop messy notes</h4>
+      <p class="note" style="margin-top:0">Notes, chats, half a plan — paste them as they are. Packtual lines them up by day and time, then checks the plan.</p>
+      <textarea class="json-box" id="messyBox" spellcheck="false" aria-label="Messy travel notes" placeholder="Sat morning Senso-ji, afternoon Akihabara, evening ramen. Sun morning Tsukiji, lunch sushi"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="mini-btn" id="messyExampleBtn" type="button">Load example</button>
+        <button class="mini-btn" id="messyApplyBtn" type="button">Turn into a plan</button>
+      </div>
+      <div class="note" id="messyStatus" style="margin-top:6px" aria-live="polite"></div>
+    </div>
+
+    <div class="menu-section">
       <h4>Paste your own plan</h4>
       <p class="note" style="margin-top:0">One date per day, one timed item per line. Add <b>@ Area</b> and <b>(closed Tue)</b> when you know them — Plan Checks run instantly.</p>
       <textarea class="json-box" id="pasteBox" spellcheck="false" aria-label="Paste plain-text plan" placeholder="2027-03-01&#10;09:00 Flight to Tokyo @ Haneda&#10;11:30 Museum (closed Tue) @ Ueno&#10;2027-03-02&#10;10:00 Senso-ji @ Asakusa&#10;Budget cap: 80000"></textarea>
@@ -317,10 +328,11 @@
 
 <section class="print-sheet" id="printSheet" aria-hidden="true"></section>
 
-<script src="./src/data.js?v=20261230h"></script>
-<script src="./src/checks.js?v=20261230h"></script>
-<script src="./src/trip.js?v=20261230h"></script>
-<script src="./src/builder.js?v=20261230h"></script>
-<script src="./src/app.js?v=20261230h"></script>
+<script src="./src/data.js?v=20261230i"></script>
+<script src="./src/checks.js?v=20261230i"></script>
+<script src="./src/trip.js?v=20261230i"></script>
+<script src="./src/builder.js?v=20261230i"></script>
+<script src="./src/messy.js?v=20261230i"></script>
+<script src="./src/app.js?v=20261230i"></script>
 </body>
 </html>
