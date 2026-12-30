@@ -744,9 +744,10 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
   });
 
 
-  /* Mascot: cute only — koi leap out of the circle + bubble, no navigation */
+  /* Mascot: cute only — koi leap DOWN onto the cover picture + bubble, no navigation */
   const mascotBtn = document.getElementById('mascotBtn');
   const mascotBubble = document.getElementById('mascotBubble');
+  const mascotImg = document.getElementById('mascotImg');
   const mascotLines = ['Ready when you are!', 'Nice plan. Let me check it!', 'Snow day, best day!', 'Tap Fix and watch it turn green!'];
   let mascotIdx = 0, mascotTimer = null, mascotLeapTimer = null;
   if (mascotBtn && mascotBubble) {
@@ -754,6 +755,19 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
       mascotBubble.textContent = mascotLines[mascotIdx % mascotLines.length];
       mascotIdx++;
       mascotBtn.classList.remove('leaping');
+      /* Aim at the real cover picture centre, whatever the screen size:
+         measure before re-adding .leaping so Drift is back in its circle. */
+      const coverImg = document.getElementById('coverImg');
+      if (coverImg && mascotImg) {
+        const c = coverImg.getBoundingClientRect();
+        const m = mascotImg.getBoundingClientRect();
+        const dx = (c.left + c.width / 2) - (m.left + m.width / 2);
+        const dy = (c.top + c.height / 2) - (m.top + m.height / 2);
+        mascotBtn.style.setProperty('--leap-x', dx.toFixed(1) + 'px');
+        mascotBtn.style.setProperty('--leap-y', dy.toFixed(1) + 'px');
+        /* Bubble sits just above the enlarged Drift (44px x 2.8) on the cover */
+        mascotBubble.style.setProperty('--bubble-top', Math.max(64, 28 + dy - 62 - 38) + 'px');
+      }
       void mascotBtn.offsetWidth;
       mascotBtn.classList.add('leaping');
       mascotBubble.classList.add('show');
