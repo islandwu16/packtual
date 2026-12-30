@@ -13,7 +13,8 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
   /* Asset paths (overridden by window.PACKTUAL_ASSETS in single-file bundle) */
   const ASSETS = window.PACKTUAL_ASSETS || {
     avatar: './assets/avatar.webp',
-    driftHd: './assets/drift-hd.webp',
+    driftHd: './assets/drift-hd.webp?v=20261230e',
+    driftLeap: './assets/drift-leap.webp?v=20261230e',
     cover: './assets/cover.webp',
     corner0: './assets/corner0.webp',
     corner1: './assets/corner1.webp',
@@ -32,6 +33,7 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
 
   document.getElementById('coverImg').src = ASSETS.cover;
   if (ASSETS.driftHd) document.getElementById('mascotImg').src = ASSETS.driftHd;
+  if (ASSETS.driftLeap) { const pre = new Image(); pre.src = ASSETS.driftLeap; }
   document.getElementById('footDriftImg').src = ASSETS.footDrift;
   document.getElementById('routeMarkerImg').src = ASSETS.routeMark;
 
@@ -770,12 +772,16 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
         /* Bubble sits just above Drift on the cover (132px layout x 0.82) */
         mascotBubble.style.setProperty('--bubble-top', Math.max(64, 28 + dy - 48 - 38) + 'px');
       }
+      if (ASSETS.driftLeap && mascotImg) mascotImg.src = ASSETS.driftLeap;
       void mascotBtn.offsetWidth;
       mascotBtn.classList.add('leaping');
       mascotBubble.classList.add('show');
       clearTimeout(mascotTimer);
       clearTimeout(mascotLeapTimer);
-      mascotLeapTimer = setTimeout(() => mascotBtn.classList.remove('leaping'), 2650);
+      mascotLeapTimer = setTimeout(() => {
+        mascotBtn.classList.remove('leaping');
+        if (ASSETS.driftHd && mascotImg) mascotImg.src = ASSETS.driftHd;
+      }, 2650);
       mascotTimer = setTimeout(() => mascotBubble.classList.remove('show'), 2700);
     });
   }
