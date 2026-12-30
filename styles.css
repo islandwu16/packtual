@@ -488,34 +488,44 @@ body.editing .move-btns{display:flex}
 #editBtn{justify-self:end}
 .circle-text{width:56px;height:56px;font-size:13px;font-weight:700;letter-spacing:.02em;
   color:var(--accent-dark);font-family:inherit}
-.mascot-wrap{justify-self:center;position:relative;width:56px;height:56px}
+.mascot-wrap{justify-self:center;position:relative;width:56px;height:56px;z-index:58}
 .mascot-btn{width:56px;height:56px;overflow:visible;background:rgb(251 252 252/.86)}
 .mascot-stage{position:relative;display:block;width:44px;height:44px;pointer-events:none}
 .mascot-btn img{position:absolute;inset:0;width:44px;height:44px;object-fit:contain;
-  pointer-events:none;transform-origin:50% 88%;will-change:transform;z-index:3;
+  pointer-events:none;transform-origin:50% 50%;will-change:transform;z-index:59;
   filter:drop-shadow(0 2px 3px rgb(29 78 110/.18))}
 .mascot-ring{position:absolute;inset:2px;border:2.5px solid #7fb3d5;border-radius:50%;
   opacity:0;pointer-events:none;z-index:1}
-.mascot-splash{position:absolute;left:50%;top:62%;width:0;height:0;pointer-events:none;z-index:4}
+.mascot-splash{position:absolute;left:50%;top:62%;width:0;height:0;pointer-events:none;z-index:60}
 .mascot-splash i{position:absolute;left:-3px;top:-3px;width:7px;height:7px;border-radius:50% 50% 50% 0;
   background:#5b9bd5;opacity:0;transform:rotate(-45deg)}
 .mascot-splash i.star{width:11px;height:11px;left:-5px;top:-5px;border-radius:0;background:#f2c14e;
   clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
-/* Koi leap: squash, burst out of the circle big, hang, splash back in */
+/* Koi leap: squash, arc DOWN onto the cover picture centre
+   (--leap-x/--leap-y measured in JS from the real cover image),
+   hang big with the bubble, then arc back into the circle.
+   Topbar stacking (z 55) sits above the cover, snow (40) and
+   route bar (45), so nothing covers Drift mid-leap. */
 .mascot-btn.leaping img{animation:mascotLeap 2.3s cubic-bezier(.34,1.3,.5,1) both}
 .mascot-btn.leaping .mascot-ring{animation:mascotRing 2.3s ease-out both}
+.mascot-btn.leaping .mascot-splash{animation:mascotSplashMove 2.3s ease-out both}
 .mascot-btn.leaping .mascot-splash i{animation:mascotSplash 2.3s ease-out both}
 .mascot-btn.leaping .mascot-splash i:nth-child(2n){animation-delay:.05s}
 .mascot-btn.leaping .mascot-splash i:nth-child(3n){animation-delay:.1s}
 @keyframes mascotLeap{
-  0%{transform:translateY(0) scale(1) rotate(0)}
-  12%{transform:translateY(5px) scale(1.12,.82) rotate(0)}
-  32%{transform:translateY(-52px) scale(2.15) rotate(-9deg)}
-  48%{transform:translateY(-66px) scale(2.35) rotate(7deg)}
-  62%{transform:translateY(-58px) scale(2.25) rotate(-4deg)}
-  76%{transform:translateY(-30px) scale(1.7) rotate(3deg)}
-  88%{transform:translateY(3px) scale(1.14,.84) rotate(0)}
-  100%{transform:translateY(0) scale(1) rotate(0)}}
+  0%{transform:translate(0,0) scale(1) rotate(0)}
+  12%{transform:translate(0,5px) scale(1.12,.82) rotate(0)}
+  30%{transform:translate(calc(var(--leap-x,0px)*.55),calc(var(--leap-y,150px)*.45 - 34px)) scale(2.1) rotate(-9deg)}
+  46%{transform:translate(var(--leap-x,0px),var(--leap-y,150px)) scale(2.8) rotate(6deg)}
+  60%{transform:translate(var(--leap-x,0px),calc(var(--leap-y,150px) - 8px)) scale(2.8) rotate(-5deg)}
+  72%{transform:translate(var(--leap-x,0px),var(--leap-y,150px)) scale(2.7) rotate(3deg)}
+  86%{transform:translate(calc(var(--leap-x,0px)*.45),calc(var(--leap-y,150px)*.4 - 26px)) scale(1.8) rotate(-3deg)}
+  94%{transform:translate(0,3px) scale(1.14,.84) rotate(0)}
+  100%{transform:translate(0,0) scale(1) rotate(0)}}
+@keyframes mascotSplashMove{
+  0%,18%{transform:translate(0,0)}
+  46%,72%{transform:translate(var(--leap-x,0px),calc(var(--leap-y,150px) - 6px))}
+  100%{transform:translate(0,0)}}
 @keyframes mascotRing{
   0%,14%{transform:scale(.7);opacity:0}
   30%{transform:scale(1.25);opacity:.85}
@@ -527,13 +537,15 @@ body.editing .move-btns{display:flex}
   34%{opacity:1}
   62%{transform:translate(var(--x),var(--y)) rotate(-45deg) scale(1);opacity:1}
   84%,100%{transform:translate(var(--x),calc(var(--y) + 26px)) rotate(-45deg) scale(.7);opacity:0}}
-.mascot-bubble{position:absolute;top:calc(100% + 34px);left:50%;transform:translate(-50%,4px) scale(.9);
+/* Bubble rides just above Drift on the cover (--bubble-top set in JS) */
+.mascot-bubble{position:absolute;top:var(--bubble-top,84px);left:50%;transform:translate(-50%,4px) scale(.9);
   background:#fff;border:1.5px solid var(--cover-frame);border-radius:999px;padding:6px 12px;
   font-size:12px;font-weight:600;color:var(--accent-dark);white-space:nowrap;box-shadow:0 6px 18px rgb(29 78 110/.18);
-  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:56}
-.mascot-bubble::after{content:"";position:absolute;top:-6px;left:50%;transform:translateX(-50%) rotate(45deg);
-  width:10px;height:10px;background:#fff;border-left:1.5px solid var(--cover-frame);border-top:1.5px solid var(--cover-frame)}
+  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:61}
+.mascot-bubble::after{content:"";position:absolute;bottom:-6px;left:50%;transform:translateX(-50%) rotate(45deg);
+  width:10px;height:10px;background:#fff;border-right:1.5px solid var(--cover-frame);border-bottom:1.5px solid var(--cover-frame)}
 .mascot-bubble.show{opacity:1;transform:translate(-50%,0) scale(1)}
 @media(prefers-reduced-motion:reduce){
-  .mascot-btn.leaping img,.mascot-btn.leaping .mascot-ring,.mascot-btn.leaping .mascot-splash i{animation:none}
-  .mascot-bubble{top:calc(100% + 8px)}}
+  .mascot-btn.leaping img,.mascot-btn.leaping .mascot-ring,.mascot-btn.leaping .mascot-splash,.mascot-btn.leaping .mascot-splash i{animation:none}
+  .mascot-bubble{top:calc(100% + 8px)}
+  .mascot-bubble::after{bottom:auto;top:-6px;border:0;border-left:1.5px solid var(--cover-frame);border-top:1.5px solid var(--cover-frame)}}
