@@ -13,8 +13,8 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
   /* Asset paths (overridden by window.PACKTUAL_ASSETS in single-file bundle) */
   const ASSETS = window.PACKTUAL_ASSETS || {
     avatar: './assets/avatar.webp',
-    driftHd: './assets/drift-hd.webp?v=20261230i',
-    driftLeap: './assets/drift-leap.webp?v=20261230i',
+    driftHd: './assets/drift-hd.webp?v=20261230j',
+    driftLeap: './assets/drift-leap.webp?v=20261230j',
     cover: './assets/cover.webp',
     corner0: './assets/corner0.webp',
     corner1: './assets/corner1.webp',
@@ -379,7 +379,7 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
       ).join('') +
       '<form class="inline-form edit-block" data-act="add-leg" style="margin-top:14px">' +
         '<select name="mode"><option value="flight">Flight</option><option value="rail">Rail</option><option value="bus">Bus</option><option value="night_bus">Night bus</option></select>' +
-        '<input name="dayDate" type="date" value="' + esc(state.days[0] ? state.days[0].date : '2027-01-23') + '">' +
+        '<input name="dayDate" type="date" value="' + esc(state.days[0] && isValidISO(state.days[0].date) ? state.days[0].date : '2027-01-23') + '">' +
         '<input name="origin" placeholder="Origin" required style="flex:1;min-width:120px">' +
         '<input name="destination" placeholder="Destination" required style="flex:1;min-width:120px">' +
         '<button class="mini-btn" type="submit">+ Add leg</button>' +
@@ -402,13 +402,13 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
     '<form class="inline-form edit-block" data-act="add-lodging" style="margin-top:14px">' +
       '<input name="name" placeholder="Hotel / stay name" required style="flex:1;min-width:150px">' +
       '<input name="city" placeholder="City" style="width:95px">' +
-      '<input name="checkIn" type="date" value="' + esc(state.days[0] ? state.days[0].date : '2027-01-20') + '" required>' +
-      '<input name="checkOut" type="date" value="' + esc(state.days[1] ? state.days[1].date : '2027-01-21') + '" required>' +
+      '<input name="checkIn" type="date" value="' + esc(state.days[0] && isValidISO(state.days[0].date) ? state.days[0].date : '2027-01-20') + '" required>' +
+      '<input name="checkOut" type="date" value="' + esc(state.days[1] && isValidISO(state.days[1].date) ? state.days[1].date : '2027-01-21') + '" required>' +
       '<button class="mini-btn" type="submit">+ Add stay</button>' +
     '</form>' +
     '<form class="inline-form edit-block" data-act="add-activity" style="margin-top:10px">' +
       '<input name="name" placeholder="Venue / activity name" required style="flex:1;min-width:150px">' +
-      '<input name="date" type="date" value="' + esc(state.days[0] ? state.days[0].date : '2027-01-20') + '" required>' +
+      '<input name="date" type="date" value="' + esc(state.days[0] && isValidISO(state.days[0].date) ? state.days[0].date : '2027-01-20') + '" required>' +
       '<input name="time" placeholder="11:00" style="width:72px" aria-label="Time">' +
       '<select name="closed" aria-label="Closed weekday"><option value="">Open all week</option>' +
       WEEKDAYS.map((w, idx) => '<option value="' + idx + '">Closed ' + w + '</option>').join('') +

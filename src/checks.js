@@ -17,7 +17,7 @@
     return new Date(p[0] || 2027, (p[1] || 1) - 1, p[2] || 1, 12, 0, 0);
   }
   function fmtShortDate(iso){
-    if (!isValidISO(iso)) return iso || 'Invalid date';
+    if (!isValidISO(iso)) return 'Set a date';
     const d = parseISO(iso);
     return MONTHS[d.getMonth()] + ' ' + d.getDate() + ' · ' + WEEKDAYS[d.getDay()];
   }

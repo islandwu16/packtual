@@ -16,6 +16,56 @@
   const DAY_MARK = /(?:^|[\n。；;，,、\s])(周[一二三四五六日天]|星期[一二三四五六日天]|礼拜[一二三四五六日天]|第[一二三四五六七八九十\d]+天|day\s*\d+|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|\d{4}-\d{2}-\d{2})\s*[:：]?/gi;
   const FILLER = /^(?:然后|接着|再|之后|先|就|去|到|逛逛|逛|参观|看看|看|打卡|玩|then|and then|after that|go to|visit|see)\s*/i;
 
+  const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+  function isValidISO(iso){
+    if (!ISO_RE.test(iso || '')) return false;
+    const p = iso.split('-').map(Number);
+    const d = new Date(p[0], p[1] - 1, p[2], 12);
+    return d.getFullYear() === p[0] && d.getMonth() === p[1] - 1 && d.getDate() === p[2];
+  }
+  function toISO(d){
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function addDaysISO(iso, n){
+    const p = iso.split('-').map(Number);
+    return toISO(new Date(p[0], p[1] - 1, p[2] + n, 12));
+  }
+  function weekdayOf(title){
+    const t = String(title || '');
+    const cn = /[周星期礼拜]([一二三四五六日天])/.exec(t);
+    if (cn) return '日一二三四五六'.indexOf(cn[1] === '天' ? '日' : cn[1]);
+    const en = /\b(sun|mon|tue|wed|thu|fri|sat)(?:day|sday|nesday|rsday|urday)?\b/i.exec(t);
+    return en ? ['sun','mon','tue','wed','thu','fri','sat'].indexOf(en[1].toLowerCase()) : -1;
+  }
+  /* Generated days must carry real dates: an empty date renders as
+     "Invalid date" and an empty date input shows 0/0/0 in Edit mode.
+     Weekday labels (Sat/Sun, 周六/周日) land on their next occurrence. */
+  function assignDates(days, today){
+    const out = (days || []).map(d => Object.assign({}, d));
+    if (!out.length) return out;
+    const anchor = out.findIndex(d => isValidISO(d.date));
+    if (anchor >= 0) {
+      for (let i = anchor - 1; i >= 0; i--) if (!isValidISO(out[i].date)) out[i].date = addDaysISO(out[i + 1].date, -1);
+    } else {
+      const now = today ? new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12) : new Date();
+      const w = weekdayOf(out[0].title);
+      const delta = w >= 0 ? (((w - now.getDay()) % 7) + 7) % 7 || 7 : 30;
+      out[0].date = toISO(new Date(now.getFullYear(), now.getMonth(), now.getDate() + delta, 12));
+    }
+    for (let i = Math.max(1, anchor + 1); i < out.length; i++) {
+      if (isValidISO(out[i].date)) continue;
+      let next = addDaysISO(out[i - 1].date, 1);
+      const w = weekdayOf(out[i].title);
+      if (w >= 0) {
+        const p = next.split('-').map(Number);
+        const gap = (((w - new Date(p[0], p[1] - 1, p[2], 12).getDay()) % 7) + 7) % 7;
+        next = addDaysISO(next, gap);
+      }
+      out[i].date = next;
+    }
+    return out;
+  }
+
   function cleanText(s){
     let t = String(s || '').trim().replace(/^[\s，,、；;。·\-—:：]+|[\s，,、；;。]+$/g, '');
     let prev;
@@ -82,14 +132,14 @@
       });
       if (!days.length) throw new Error('Add a place or two and Packtual will line them up.');
     }
-    return { days, source: 'rules' };
+    return { days: assignDates(days), source: 'rules' };
   }
 
   function tripFromDays(days, title){
     return {
       id: 'custom',
       meta: { title: title || 'My Trip' },
-      days, legs: [], bookings: [],
+      days: assignDates(days), legs: [], bookings: [],
       budget: { note: 'Add your own figures in Edit mode.', items: [] },
       checklist: []
     };
@@ -119,7 +169,7 @@
         .map(it => ({ time: /^\d{1,2}:\d{2}$/.test(it.time || '') ? it.time : 'Flex', text: String(it.text) }))
     })).filter(d => d.items.length);
     if (!days.length) throw new Error('model returned no items');
-    return { days, source: 'opencsg-model' };
+    return { days: assignDates(days), source: 'opencsg-model' };
   }
 
   /* Smart entry: OpenCSG model when configured, local rules otherwise. */
@@ -132,7 +182,7 @@
     return parseMessyNotes(text);
   }
 
-  const api = { AI_CONFIG, parseMessyNotes, parseMessyNotesSmart, tripFromDays };
+  const api = { AI_CONFIG, parseMessyNotes, parseMessyNotesSmart, tripFromDays, assignDates };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PACKTUAL_MESSY = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
