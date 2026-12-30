@@ -510,6 +510,12 @@ body.editing .move-btns{display:flex}
   background:#5b9bd5;opacity:0;transform:rotate(-45deg)}
 .mascot-splash i.star{width:10px;height:10px;left:-5px;top:-5px;border-radius:0;background:#f2c14e;
   clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+/* Separate floating notes: hidden at rest, bob and tilt around Drift
+   during the leap, then fade away as Drift settles back. */
+.mascot-notes{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:60}
+.mascot-notes i{position:absolute;left:0;top:0;font-style:normal;font-weight:700;font-size:21px;
+  line-height:1;color:var(--c,#4a90c4);opacity:0;transform:translate(-50%,-50%);
+  text-shadow:0 1px 0 rgb(255 255 255/.85),0 3px 7px rgb(29 78 110/.22)}
 /* Light koi leap: soft arc DOWN onto the cover, feather landing with
    ripples spreading on the plane, a gentle float, then drift back.
    Topbar stacking (z 55) sits above cover, snow (40), route bar (45). */
@@ -524,6 +530,8 @@ body.editing .move-btns{display:flex}
 .mascot-btn.leaping .mascot-splash i{animation:mascotSplash 2.6s ease-out both}
 .mascot-btn.leaping .mascot-splash i:nth-child(2n){animation-delay:.05s}
 .mascot-btn.leaping .mascot-splash i:nth-child(3n){animation-delay:.1s}
+.mascot-btn.leaping .mascot-notes{animation:mascotNotesMove 2.6s cubic-bezier(.22,1,.36,1) both}
+.mascot-btn.leaping .mascot-notes i{animation:mascotNoteFloat 2.45s ease-in-out both;animation-delay:var(--d,0s)}
 @keyframes mascotLeap{
   0%{transform:translate(-50%,-50%) scale(.333) rotate(0)}
   10%{transform:translate(-50%,calc(-50% + 3px)) scale(.352,.308) rotate(0)}
@@ -554,6 +562,19 @@ body.editing .move-btns{display:flex}
   48%{opacity:.9}
   68%{transform:translate(calc(var(--x)*.8),calc(var(--y)*.7)) rotate(-45deg) scale(.9);opacity:.85}
   88%,100%{transform:translate(calc(var(--x)*.85),calc(var(--y)*.7 + 20px)) rotate(-45deg) scale(.6);opacity:0}}
+@keyframes mascotNotesMove{
+  0%,10%{transform:translate(0,0)}
+  28%{transform:translate(calc(var(--leap-x,0px)*.55),calc(var(--leap-y,150px)*.38 - 40px))}
+  44%,74%{transform:translate(var(--leap-x,0px),var(--leap-y,150px))}
+  88%{transform:translate(calc(var(--leap-x,0px)*.45),calc(var(--leap-y,150px)*.35 - 32px))}
+  100%{transform:translate(0,0)}}
+@keyframes mascotNoteFloat{
+  0%,10%{opacity:0;transform:translate(-50%,-50%) translate(calc(var(--nx)*.45),calc(var(--ny)*.45 + 9px)) rotate(-14deg) scale(.55)}
+  26%{opacity:1;transform:translate(-50%,-50%) translate(var(--nx),calc(var(--ny) - 9px)) rotate(11deg) scale(1)}
+  42%{opacity:1;transform:translate(-50%,-50%) translate(var(--nx),calc(var(--ny) + 6px)) rotate(-9deg) scale(.94)}
+  58%{opacity:1;transform:translate(-50%,-50%) translate(var(--nx),calc(var(--ny) - 11px)) rotate(13deg) scale(1.05)}
+  72%{opacity:1;transform:translate(-50%,-50%) translate(var(--nx),calc(var(--ny) + 4px)) rotate(-7deg) scale(.96)}
+  86%,100%{opacity:0;transform:translate(-50%,-50%) translate(calc(var(--nx)*.5),calc(var(--ny)*.5 + 8px)) rotate(8deg) scale(.6)}}
 /* Bubble rides just above Drift on the cover (--bubble-top set in JS) */
 .mascot-bubble{position:absolute;top:var(--bubble-top,84px);left:50%;transform:translate(-50%,4px) scale(.9);
   background:#fff;border:1.5px solid var(--cover-frame);border-radius:999px;padding:6px 12px;
@@ -563,6 +584,6 @@ body.editing .move-btns{display:flex}
   width:10px;height:10px;background:#fff;border-right:1.5px solid var(--cover-frame);border-bottom:1.5px solid var(--cover-frame)}
 .mascot-bubble.show{opacity:1;transform:translate(-50%,0) scale(1)}
 @media(prefers-reduced-motion:reduce){
-  .mascot-btn.leaping img,.mascot-btn.leaping .mascot-ring,.mascot-btn.leaping .mascot-ripples i,.mascot-btn.leaping .mascot-splash,.mascot-btn.leaping .mascot-splash i{animation:none}
+  .mascot-btn.leaping img,.mascot-btn.leaping .mascot-ring,.mascot-btn.leaping .mascot-ripples i,.mascot-btn.leaping .mascot-splash,.mascot-btn.leaping .mascot-splash i,.mascot-btn.leaping .mascot-notes,.mascot-btn.leaping .mascot-notes i{animation:none}
   .mascot-bubble{top:calc(100% + 8px)}
   .mascot-bubble::after{bottom:auto;top:-6px;border:0;border-left:1.5px solid var(--cover-frame);border-top:1.5px solid var(--cover-frame)}}
