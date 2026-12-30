@@ -20,7 +20,7 @@ body{
 }
 .topbar{display:flex;justify-content:space-between;align-items:center;padding:6px 2px 12px}
  .circle{
-  width:44px;height:44px;border:1px solid var(--border);border-radius:50%;
+  width:52px;height:52px;flex-direction:column;gap:0;text-decoration:none;border:1px solid var(--border);border-radius:50%;
   background:rgb(251 252 252/.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
   display:flex;align-items:center;justify-content:center;
   font-size:18px;color:#3d5468;overflow:hidden;padding:0;
@@ -148,7 +148,7 @@ body.editing .edit-banner#editBanner{display:flex}
 .date{font-size:11px;letter-spacing:.3em;color:var(--dim)}
 .day h2{font-size:17px;margin:3px 0 0;font-weight:500;letter-spacing:.04em;color:var(--text)}
 .drift{width:62px;height:62px;object-fit:contain;flex:none}
-.mapbtn{flex:none;text-decoration:none;text-align:center;cursor:pointer;border-radius:14px;padding:2px 4px;transition:transform .12s,background .12s}
+.mapbtn{position:relative;z-index:3;pointer-events:auto;flex:none;text-decoration:none;text-align:center;cursor:pointer;border-radius:14px;padding:2px 4px;transition:transform .12s,background .12s}
 .mapbtn:hover{background:#eef4f8}.mapbtn:active{transform:scale(.94);background:#e2edf4}
 .mapbtn .hint{display:block;font-size:10px;font-weight:600;letter-spacing:1px;color:#33566c;margin-top:1px}
 .day ul{
@@ -206,8 +206,11 @@ body.editing .edit-block{display:block}
   display:inline-flex;align-items:center;justify-content:center;
 }
 .mini-btn:hover{background:#eef4f8;color:var(--accent-dark)}
-.mini-btn.del{color:#9e3c2e;border-color:#e5c5c0}
-.mini-btn.del:hover{background:#fdf0ee}
+.mini-btn.del{width:28px;height:28px;min-height:28px;padding:0;flex:none;border:none;border-radius:50%;
+  background:#d92d20;color:#fff;font-size:17px;font-weight:700;line-height:1;
+  box-shadow:0 1px 4px rgb(217 45 32/.35)}
+.mini-btn.del:hover{background:#b42318;color:#fff}
+.mini-btn.del:active{transform:scale(.92)}
 .inline-form{
   margin-top:10px;padding:10px;background:#f3f7fa;border:1px solid #d7e3ec;border-radius:8px;
   display:flex;flex-wrap:wrap;gap:6px;position:relative;z-index:2;
@@ -257,11 +260,16 @@ body.editing .edit-block{display:block}
   transition:left .3s ease-out;
   animation:route-bob 2.6s ease-in-out infinite;
 }
-.route-labels{display:flex;justify-content:space-between;font-size:11px;font-weight:600;letter-spacing:.14em;color:#33566c;margin-top:6px;padding:0 1px}
+.route-labels{position:relative;height:40px;font-size:11px;font-weight:600;letter-spacing:.14em;color:#33566c;margin-top:2px}
+.route-labels[data-count="5"]{font-size:10px;letter-spacing:.07em}
+.route-labels[data-count="6"],.route-labels[data-count="7"],.route-labels[data-count="8"]{font-size:9px;letter-spacing:.04em}
 .route-labels button{
-  background:none;border:none;padding:6px 4px;min-height:40px;font:inherit;letter-spacing:inherit;
+  position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;
+  background:none;border:none;padding:6px 2px;min-height:40px;font:inherit;letter-spacing:inherit;
   color:inherit;cursor:pointer;
 }
+.route-labels button:first-child{transform:translateX(-18%)}
+.route-labels button:last-child{transform:translateX(-82%)}
 .route-labels button:hover,.route-labels button.active{color:var(--accent-dark);font-weight:600}
 @keyframes route-bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-3px)}}
 
@@ -468,3 +476,6 @@ body.editing .move-btns{display:flex}
 .phone{touch-action:pan-y}
 .route-bottom{pointer-events:none}
 .route-bottom button{pointer-events:auto}
+
+.circle-ico{font-size:17px;line-height:1.1}
+.circle-cap{font-size:8.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;line-height:1}
