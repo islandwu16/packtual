@@ -246,8 +246,6 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
       : '';
     document.getElementById('coverRoute').textContent =
       state.meta.title + (rangeStr ? ' · ' + rangeStr : '') + ' · ' + state.days.length + ' days';
-    document.getElementById('topMapLink').href =
-      'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(state.meta.startMapQuery || state.meta.cities[0] || 'Japan');
 
     document.getElementById('statBudget').textContent = cur + totalBudget.toLocaleString('en-US');
     document.getElementById('statChecklist').textContent = doneCount + '/' + state.checklist.length;
@@ -737,6 +735,25 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
     document.getElementById('jsonStatus').textContent = '';
     openModal(menuModal, document.getElementById('menuBtn'));
   });
+
+
+  /* Mascot: cute only — bounce + speech bubble, no navigation */
+  const mascotBtn = document.getElementById('mascotBtn');
+  const mascotBubble = document.getElementById('mascotBubble');
+  const mascotLines = ['Ready when you are!', 'Nice plan. Let me check it!', 'Snow day, best day!', 'Tap Fix and watch it turn green!'];
+  let mascotIdx = 0, mascotTimer = null;
+  if (mascotBtn && mascotBubble) {
+    mascotBtn.addEventListener('click', () => {
+      mascotBubble.textContent = mascotLines[mascotIdx % mascotLines.length];
+      mascotIdx++;
+      mascotBtn.classList.remove('mascot-bounce');
+      void mascotBtn.offsetWidth;
+      mascotBtn.classList.add('mascot-bounce');
+      mascotBubble.classList.add('show');
+      clearTimeout(mascotTimer);
+      mascotTimer = setTimeout(() => mascotBubble.classList.remove('show'), 2200);
+    });
+  }
 
   /* First-screen quick-start card: shown until dismissed (per device) */
   const guideCard = document.getElementById('guideCard');
