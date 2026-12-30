@@ -13,8 +13,8 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
   /* Asset paths (overridden by window.PACKTUAL_ASSETS in single-file bundle) */
   const ASSETS = window.PACKTUAL_ASSETS || {
     avatar: './assets/avatar.webp',
-    driftHd: './assets/drift-hd.webp?v=20261230e',
-    driftLeap: './assets/drift-leap.webp?v=20261230e',
+    driftHd: './assets/drift-hd.webp?v=20261230f',
+    driftLeap: './assets/drift-leap.webp?v=20261230f',
     cover: './assets/cover.webp',
     corner0: './assets/corner0.webp',
     corner1: './assets/corner1.webp',
