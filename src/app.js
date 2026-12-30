@@ -272,8 +272,22 @@
     document.getElementById('checksSub').textContent =
       warns + ' thing' + (warns === 1 ? '' : 's') + ' to watch, ' + (lastChecks.length - warns) +
       ' checks passed — tap any check to jump to its section.';
+    const scoreWarnsEl = document.getElementById('scoreWarns');
+    if (scoreWarnsEl) {
+      scoreWarnsEl.textContent = warns;
+      document.getElementById('scorePassed').textContent = passed;
+      document.getElementById('scoreTotal').textContent = lastChecks.length;
+    }
+    const demoBtn = document.getElementById('demoMistakesBtn');
+    if (demoBtn) {
+      const inDemo = state.id === 'stress';
+      demoBtn.innerHTML = inDemo ? '&#10003; Back to the normal trip' : '&#9888; See it catch mistakes';
+      demoBtn.classList.toggle('restore', inDemo);
+      const note = document.getElementById('sellingExample');
+      if (note && inDemo) note.textContent = 'This broken Kyoto weekend fires all 9 checks below. One tap restores your previous trip.';
+    }
     document.getElementById('checksList').innerHTML = lastChecks.map((r, idx) =>
-      '<button class="check-row" type="button" data-check-idx="' + idx + '">' +
+      '<button class="check-row ' + r.level + '" type="button" data-check-idx="' + idx + '">' +
       '<span class="check-ico ' + r.level + '">' + (r.level === 'warn' ? '!' : '✓') + '</span>' +
       '<span class="check-body"><span class="check-tag">' + esc(r.tag) + '</span><br><b>' + esc(r.title) + '</b>' +
       (r.detail ? '<br>' + esc(r.detail) : '') + '</span>' +
@@ -426,7 +440,16 @@
       '<button type="button" data-stop="' + idx + '">' + esc(s.label) + '</button>'
     ).join('');
 
-    document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === state.id));
+    /* Compact selling strip: tap a chip to see its example */
+  document.querySelectorAll('.sell-chip').forEach(chip => chip.addEventListener('click', () => {
+    const wasOn = chip.getAttribute('aria-pressed') === 'true';
+    document.querySelectorAll('.sell-chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
+    const ex = document.getElementById('sellingExample');
+    if (wasOn) { if (ex) ex.textContent = 'Tap a check for an example — or tap the red button: one broken Kyoto weekend, all 9 fire red.'; return; }
+    chip.setAttribute('aria-pressed', 'true');
+    if (ex) ex.textContent = chip.dataset.example || '';
+  }));
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === state.id));
     updateEditChrome();
     updateDirtyBanner();
     syncRouteByScroll();
@@ -836,6 +859,27 @@
   document.getElementById('menuReset').addEventListener('click', () => {
     resetCurrentTrip();
     closeModals();
+  });
+  /* One-tap demo: load the broken stress trip (9/9 red), tap again to restore */
+  let preDemoState = null;
+  const demoMistakesBtn = document.getElementById('demoMistakesBtn');
+  if (demoMistakesBtn) demoMistakesBtn.addEventListener('click', () => {
+    if (state.id === 'stress') {
+      const back = preDemoState || clone(PRESETS.japan);
+      preDemoState = null;
+      if (applyTrip(back, { undoLabel: 'Demo ended — previous trip restored.' })) {
+        showToast('Back to the normal trip.');
+      }
+    } else {
+      preDemoState = clone(state);
+      if (applyTrip(clone(PRESETS.stress), { undoLabel: 'Demo trip loaded — Undo restores your trip.' })) {
+        showToast('Broken trip loaded: watch all 9 checks fire.');
+        const checksEl = document.getElementById('planChecks');
+        if (checksEl) checksEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        preDemoState = null;
+      }
+    }
   });
   document.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => {
     const key = btn.dataset.preset;
