@@ -1,3 +1,4 @@
+document.documentElement.style.overflowY='auto';document.body.style.overflowY='auto';
 /* Packtual — local-first UI, interactive editor, DRIFT route progress & snow canvas */
 (function(){
   const PRESETS = window.PACKTUAL_PRESETS;
