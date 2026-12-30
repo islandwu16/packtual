@@ -24,7 +24,6 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
   };
   const CORNER_ORNS = [ASSETS.corner0, ASSETS.corner1, ASSETS.corner2, ASSETS.corner3];
 
-  document.getElementById('avatarImg').src = ASSETS.avatar;
   document.getElementById('coverImg').src = ASSETS.cover;
   document.getElementById('footDriftImg').src = ASSETS.footDrift;
   document.getElementById('routeMarkerImg').src = ASSETS.routeMark;
@@ -344,7 +343,7 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
         '<span class="frame-ornament" aria-hidden="true"><svg viewBox="0 0 100 42" preserveAspectRatio="none">' + motif(day.region || 'tokyo', FX[di % FX.length]) + '</svg></span>' +
         '<div class="day-head"><div><div class="date">' + esc(fmtShortDate(day.date)) + '</div><h2>' + esc(day.title) + '</h2>' +
         (editMode ? '<input type="date" class="day-date-input" data-act="edit-day-date" data-d="' + di + '" value="' + esc(day.date) + '" aria-label="Day date">' : '') + '</div>' +
-        '<a class="mapbtn" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(day.mapQuery || day.title) + '" target="_blank" rel="noopener" title="Open in Google Maps">' +
+        '<a class="mapbtn" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(day.mapQuery || (day.items.find(it => it.area) || {}).area || day.title) + '" target="_blank" rel="noopener" title="Open in Google Maps">' +
         '<img class="drift" src="' + poseSrc + '" alt="DRIFT — open map"><span class="hint">MAP &#8599;</span></a></div>' +
         '<ul>' + itemsHtml + '</ul>' + addForm + cornerHtml + '</section>';
     }).join('');
@@ -368,7 +367,7 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
         '<span><b>' + esc(l.title) + '</b><span>' + esc(l.sub) + '</span></span>' +
         '<span class="go">Map &#8599;</span>' +
         '<span class="frame-mark" aria-hidden="true">' + FLAKE_SVG + '</span></button>' +
-        '<button class="mini-btn del edit-only" style="margin-top:12px;align-self:center;height:32px" data-act="del-leg" data-i="' + li + '" type="button" title="Delete leg">&times;</button>' +
+        '<button class="mini-btn del edit-only" style="margin-top:12px;align-self:center" data-act="del-leg" data-i="' + li + '" type="button" title="Delete leg">&times;</button>' +
         '</div>'
       ).join('') +
       '<form class="inline-form edit-block" data-act="add-leg" style="margin-top:14px">' +
@@ -452,8 +451,10 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
     document.getElementById('routeDots').innerHTML = stops.map((s, idx) =>
       '<button class="route-dot" type="button" style="left:' + s.x + '%" data-stop="' + idx + '" aria-label="Jump to ' + esc(s.label) + '"></button>'
     ).join('');
-    document.getElementById('routeLabels').innerHTML = stops.map((s, idx) =>
-      '<button type="button" data-stop="' + idx + '">' + esc(s.label) + '</button>'
+    const labelsEl = document.getElementById('routeLabels');
+    labelsEl.dataset.count = stops.length;
+    labelsEl.innerHTML = stops.map((s, idx) =>
+      '<button type="button" style="left:' + s.x + '%" data-stop="' + idx + '">' + esc(s.label) + '</button>'
     ).join('');
 
     /* Compact selling strip: tap a chip to see its example */
@@ -481,13 +482,52 @@ document.documentElement.style.overflowY='auto';document.body.style.overflowY='a
   }
   function setEditMode(on){ editMode = !!on; renderAll(); }
 
+
+  /* Plain-English diff so a Fix shows exactly what it changed. */
+  function describeFix(before, after){
+    const out = [];
+    const key = it => it.text;
+    after.days.forEach((day, di) => {
+      const bDay = before.days[di] || { items: [] };
+      day.items.forEach(it => {
+        const old = bDay.items.find(x => key(x) === key(it));
+        if (!old) out.push('added "' + it.text + '" ' + it.time + ' on ' + day.title);
+        else if (old.time !== it.time) out.push('"' + it.text + '" ' + old.time + ' → ' + it.time);
+      });
+      const bOrder = bDay.items.map(key).join('|'), aOrder = day.items.map(key).join('|');
+      if (bOrder !== aOrder && bDay.items.length === day.items.length &&
+          day.items.every(it => bDay.items.some(x => key(x) === key(it))))
+        out.push('reordered ' + day.title + ': ' + day.items.map(it => it.time + ' ' + it.text).join(' · '));
+    });
+    (after.legs || []).slice((before.legs || []).length).forEach(l => out.push('added transport leg "' + l.title + '"'));
+    (after.bookings || []).slice((before.bookings || []).length).forEach(b =>
+      out.push('added booking "' + b.name + '"' + (b.checkIn ? ' ' + b.checkIn + ' → ' + b.checkOut : '')));
+    if (before.meta.budgetCap !== after.meta.budgetCap)
+      out.push('budget cap ' + before.meta.budgetCap + ' → ' + after.meta.budgetCap);
+    return out.slice(0, 3).join('; ') || 'plan updated';
+  }
+
   /* Clickable Plan Checks -> switch tab, scroll & highlight */
   document.getElementById('planChecks').addEventListener('click', e => {
     const fixBtn = e.target.closest('[data-fix-idx]');
     if (fixBtn) {
       const chk = lastChecks[+fixBtn.dataset.fixIdx];
-      if (chk && chk.fix && applyTrip(applyFix(state, chk.fix), { undoLabel: 'Fix applied — Undo restores the previous plan.' })) {
-        showToast('Fixed: ' + chk.tag + ' — watch it turn green.');
+      if (chk && chk.fix) {
+        const before = JSON.parse(JSON.stringify(state));
+        const after = applyFix(state, chk.fix);
+        const changes = describeFix(before, after);
+        if (applyTrip(after, { undoLabel: 'Changed: ' + changes + ' — Undo restores the previous plan.' })) {
+          showToast('Changed: ' + changes);
+          const t = chk.target || {};
+          if (t.tab && t.tab !== 'itinerary') switchTab(t.tab, true);
+          else {
+            switchTab('itinerary', false);
+            const di = typeof t.dayIndex === 'number' ? t.dayIndex : 0;
+            const dayEl = document.querySelector('#panel-itinerary .day[data-day-index="' + di + '"]');
+            if (dayEl) { dayEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              dayEl.classList.remove('jump-highlight'); void dayEl.offsetWidth; dayEl.classList.add('jump-highlight'); }
+          }
+        }
       }
       return;
     }

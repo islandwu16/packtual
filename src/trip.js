@@ -40,7 +40,7 @@
       region: asStr(d.region, 'tokyo'),
       pose: asStr(d.pose, 'pose1'),
       cornerOrn: typeof d.cornerOrn === 'number' ? d.cornerOrn : undefined,
-      mapQuery: asStr(d.mapQuery, asStr(d.title, '')),
+      mapQuery: asStr(d.mapQuery, '') || ((asArray(d.items).map(normalizeItem).filter(Boolean).find(it => it.area) || {}).area) || asStr(d.title, ''),
       items: asArray(d.items).map(normalizeItem).filter(Boolean)
     };
   }
@@ -91,22 +91,32 @@
     if (!days.length) {
       days.push({ date: '', title: 'Day 1', region: 'tokyo', pose: 'pose1', mapQuery: '', items: [] });
     }
-    let cities = asArray(meta.cities).filter(c => typeof c === 'string' && c.trim()).map(c => c.trim());
+    let cities = [...new Set(asArray(meta.cities).filter(c => typeof c === 'string' && c.trim()).map(c => c.trim()))];
     if (!cities.length) {
       const areas = [];
       days.forEach(d => d.items.forEach(it => { if (it.area && !areas.includes(it.area)) areas.push(it.area); }));
-      cities = (areas.length ? areas.slice(0, 5) : ['MY TRIP']).map(a => a.toUpperCase());
+      cities = (areas.length ? areas : ['MY TRIP']).map(a => a.toUpperCase());
     }
-    let routeStops = asArray(meta.routeStops)
-      .filter(s => isObj(s) && asStr(s.label) && Number.isFinite(Number(s.x)))
-      .map(s => ({ label: s.label, x: Math.min(96, Math.max(4, Number(s.x))), dayIndex: Math.max(0, Math.min(days.length - 1, Math.floor(asNum(s.dayIndex, 0)))) }));
-    if (!routeStops.length) {
-      routeStops = cities.slice(0, 4).map((label, i, arr) => ({
-        label,
-        x: arr.length === 1 ? 50 : 6 + Math.round((88 * i) / (arr.length - 1)),
-        dayIndex: arr.length === 1 ? 0 : Math.round(((days.length - 1) * i) / (arr.length - 1))
-      }));
-    }
+    /* Bottom route bar: one node per city, any count (4/5/6+).
+       Explicit stops only supply a dayIndex hint when the label matches;
+       positions are always spread evenly so a new data pack adapts. */
+    const hints = {};
+    asArray(meta.routeStops).forEach(s => {
+      if (isObj(s) && asStr(s.label)) hints[s.label.trim().toUpperCase()] = Math.floor(asNum(s.dayIndex, -1));
+    });
+    let prevDay = 0;
+    const routeStops = cities.map((label, i, arr) => {
+      const key = label.toUpperCase();
+      let dayIndex = hints[key];
+      if (!(dayIndex >= 0)) {
+        dayIndex = days.findIndex(d =>
+          (d.title + ' ' + d.mapQuery + ' ' + d.items.map(it => it.area || '').join(' ')).toUpperCase().includes(key));
+      }
+      if (dayIndex < 0) dayIndex = arr.length === 1 ? 0 : Math.round(((days.length - 1) * i) / (arr.length - 1));
+      dayIndex = Math.max(prevDay, Math.min(days.length - 1, dayIndex));
+      prevDay = dayIndex;
+      return { label, x: arr.length === 1 ? 50 : 6 + Math.round((88 * i) / (arr.length - 1)), dayIndex };
+    });
     const budget = isObj(src.budget) ? src.budget : {};
     return {
       id: asStr(src.id, 'custom'),
