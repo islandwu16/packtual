@@ -53,11 +53,17 @@
     <button class="guide-close" id="guideClose" type="button" aria-label="Dismiss quick start">&times;</button>
     <h2>New here? 30-second start</h2>
     <ol>
-      <li><b>Look</b> — this sample trip already fails 3 of 9 Plan Checks below.</li>
-      <li><b>Paste yours</b> — tap below, paste a few lines of your own plan, checks run instantly. No account, nothing leaves your device.</li>
-      <li><b>Fix &amp; share</b> — edit inline, then copy a share link for your travel companions.</li>
+      <li><b>Pick places you like</b> — tap sights, choose how many days, Packtual builds the plan and checks it. No typing, no formats.</li>
+      <li><b>Or start from a ready route</b> — Hokkaido snow, Kansai classic, Tokyo &amp; Kamakura. One tap, then make it yours.</li>
+      <li><b>Already have a plan?</b> Paste a few lines — checks run instantly. No account, nothing leaves your device.</li>
     </ol>
-    <button class="pill-btn guide-cta" id="guidePasteBtn" type="button">Paste my own plan</button>
+    <div class="guide-actions">
+      <button class="pill-btn guide-cta" id="guidePickBtn" type="button">&#9733; Start step by step</button>
+      <button class="pill-btn" id="guideRouteBtn" type="button">Ready-made routes</button>
+      <button class="pill-btn" id="guidePasteBtn" type="button">Paste my own plan</button>
+    </div>
+    <p class="guide-note">First time? We&rsquo;ll walk you through it — every step can go back, nothing is final until you say so.
+    <button class="guide-skip" id="guideSkipBtn" type="button">I know my way around — skip the guide</button></p>
   </section>
 
   <section class="checks" id="planChecks" aria-label="Plan checks">
@@ -204,9 +210,63 @@
   </div>
 </div>
 
+<!-- Zero-input builder modal -->
+<div class="modal" id="builderModal" role="dialog" aria-modal="true" aria-labelledby="builderTitle">
+  <div class="sheet">
+    <button class="close" id="builderClose" type="button" aria-label="Close">&times;</button>
+    <h3 id="builderTitle">Build my trip</h3>
+    <div class="sub">Tap the places you like — Packtual arranges the days and checks the plan for you.</div>
+    <div class="builder-tabs" role="tablist" aria-label="Builder mode">
+      <button class="pill-btn on" id="builderTabPick" type="button">Pick places</button>
+      <button class="pill-btn" id="builderTabRoute" type="button">Ready-made routes</button>
+    </div>
+    <div id="builderPickPane">
+      <div class="wizard-steps" id="wizardSteps" aria-label="Progress">
+        <span data-step="1" class="on">1 · Places</span><span data-step="2">2 · Days</span><span data-step="3">3 · Check</span>
+      </div>
+      <div id="wizardStep1">
+        <p class="wizard-hint">Tap every place that sounds fun. Don&rsquo;t worry about order or dates — that&rsquo;s our job. Tap again to unpick.</p>
+        <div id="builderPois"></div>
+      </div>
+      <div id="wizardStep2" style="display:none">
+        <p class="wizard-hint">How long is the trip, and when do you start? You can change both later.</p>
+        <div class="builder-controls">
+          <label>Days
+            <select id="builderDays" aria-label="Trip length in days">
+              <option>2</option><option selected>3</option><option>4</option><option>5</option>
+              <option>6</option><option>7</option><option>10</option>
+            </select>
+          </label>
+          <label>Start date <input type="date" id="builderStart" aria-label="Start date"></label>
+        </div>
+        <p class="wizard-hint" id="wizardDaysHint" aria-live="polite"></p>
+      </div>
+      <div id="wizardStep3" style="display:none">
+        <p class="wizard-hint">Here&rsquo;s what we&rsquo;ll build. Nothing replaces your current plan until you tap Build — and even then, one tap undoes it.</p>
+        <div class="wizard-summary" id="wizardSummary"></div>
+      </div>
+      <div class="builder-foot">
+        <button class="pill-btn" id="wizardBackBtn" type="button" style="visibility:hidden">&#8592; Back</button>
+        <span id="builderCount" aria-live="polite">0 places picked</span>
+        <button class="pill-btn guide-cta" id="wizardNextBtn" type="button">Next &#8594;</button>
+        <button class="pill-btn guide-cta" id="builderBuildBtn" type="button" style="display:none">Build my plan</button>
+      </div>
+      <p class="guide-note">Closed this by mistake? Your picks are kept — reopen any time.
+      <button class="guide-skip" id="builderExpertBtn" type="button">Skip steps, show everything at once</button></p>
+    </div>
+    <div id="builderRoutePane" style="display:none">
+      <div class="builder-controls">
+        <label>Start date <input type="date" id="builderRouteStart" aria-label="Route start date"></label>
+      </div>
+      <div id="builderRoutes"></div>
+    </div>
+  </div>
+</div>
+
 <script src="./src/data.js"></script>
 <script src="./src/checks.js"></script>
 <script src="./src/trip.js"></script>
+<script src="./src/builder.js"></script>
 <script src="./src/app.js"></script>
 </body>
 </html>

@@ -373,3 +373,28 @@ input.invalid{border-color:#b23a2a!important;background:#fdf0ee!important}
 .guide-close:hover{background:rgb(109 143 163/.14)}
 .guide-cta{background:var(--accent-dark);color:#fff;border-color:var(--accent-dark);font-weight:600}
 .guide-cta:hover{background:#2a5f82;color:#fff}
+
+/* Zero-input builder */
+.guide-actions{display:flex;flex-wrap:wrap;gap:8px}
+.builder-tabs{display:flex;gap:8px;margin-bottom:12px}
+.builder-controls{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;color:#42596a}
+.builder-controls select,.builder-controls input{margin-left:6px}
+.poi-city{font-size:12px;letter-spacing:2px;color:#48657d;text-transform:uppercase;margin:14px 0 6px}
+.poi-grid{display:flex;flex-wrap:wrap;gap:7px}
+.poi-chip{border:1.5px solid #b9cdd9;background:#fbfcfc;border-radius:999px;padding:7px 12px;font-size:13px;color:#22364a;cursor:pointer;text-align:left}
+.poi-chip small{display:block;font-size:11px;color:#6d8fa3}
+.poi-chip:hover{border-color:var(--accent-dark)}
+.poi-chip.on{background:var(--accent-dark);color:#fff;border-color:var(--accent-dark)}
+.poi-chip.on small{color:#cfe0ea}
+.builder-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;font-size:13px;color:#42596a}
+.move-btns{display:none;flex-direction:column;gap:2px}
+body.editing .move-btns{display:flex}
+.move-btns button{border:1px solid #b9cdd9;background:#fbfcfc;border-radius:6px;width:24px;height:18px;line-height:1;font-size:11px;cursor:pointer;color:#42596a;padding:0}
+.move-btns button:hover{background:#eef4f8}
+.guide-note{font-size:12px;color:#6d8fa3;margin:10px 0 0;line-height:1.5}
+.guide-skip{background:none;border:none;padding:0;font:inherit;color:var(--accent-dark);text-decoration:underline;cursor:pointer}
+.wizard-steps{display:flex;gap:6px;margin-bottom:10px}
+.wizard-steps span{flex:1;text-align:center;font-size:12px;padding:6px 2px;border-radius:999px;border:1.5px solid #b9cdd9;color:#6d8fa3}
+.wizard-steps span.on{background:var(--accent-dark);color:#fff;border-color:var(--accent-dark);font-weight:600}
+.wizard-hint{font-size:13px;color:#42596a;line-height:1.55;margin:0 0 10px}
+.wizard-summary{background:#f3f7fa;border:1.5px dashed #b9cdd9;border-radius:10px;padding:12px;font-size:13px;line-height:1.6;color:#22364a}
